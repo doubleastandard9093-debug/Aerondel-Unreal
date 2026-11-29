@@ -31,6 +31,8 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
+#include "AIController.h"
+#include "Navigation/PathFollowingComponent.h"
 
 AAerondelCharacter::AAerondelCharacter()
 {
@@ -219,13 +221,24 @@ void AAerondelCharacter::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (UVenturesFeature* V = UVenturesFeature::Get(this)) V->TickClimb(Dt);
+	TickDirectMove(Dt);
 	if (bRigged && !UAerondelModelLibrary::IsBusy(GetMesh()))
 	{
-		const float V = GetVelocity().Size2D();
+		float V = GetVelocity().Size2D();
+		if (const UCharacterMovementComponent* Move = GetCharacterMovement()) V = FMath::Max(V, Move->Velocity.Size2D());
+		// Click-to-move / pending input can lag a frame behind velocity; do not stay on frozen idle then.
+		if (bDirectMove) V = FMath::Max(V, 100.f);
+		if (GetPendingMovementInputVector().Size2D() > 0.01f || GetLastMovementInputVector().Size2D() > 0.01f) V = FMath::Max(V, 100.f);
+		if (const AAIController* AIC = Cast<AAIController>(GetController()))
+		{
+			if (const UPathFollowingComponent* PF = AIC->GetPathFollowingComponent())
+			{
+				if (PF->GetStatus() == EPathFollowingStatus::Moving) V = FMath::Max(V, 100.f);
+			}
+		}
 		UAerondelModelLibrary::SetAnimState(GetMesh(), V > 330.f ? FName(TEXT("run")) : V > 20.f ? FName(TEXT("walk")) : FName(TEXT("idle")));
 	}
 	SpringArm->TargetArmLength = FMath::FInterpTo(SpringArm->TargetArmLength, TargetArm, Dt, 10.f);
-	TickDirectMove(Dt);
 	AActor* T = Pending.Get();
 	IAerondelInteractable* I = Cast<IAerondelInteractable>(T);
 	if (I && AInteractableActor::InRange(this, I, 1.f))

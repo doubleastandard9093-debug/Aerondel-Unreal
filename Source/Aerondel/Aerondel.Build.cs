@@ -15,7 +15,8 @@ public class Aerondel : ModuleRules
 			// HMD/XRBase stay: XR/*.cpp and PlatformModeSubsystem call HMD APIs even when the
 			// OpenXR *plugin* is Android-only (Windows flat PC). Do not delete VR sources.
 			"HeadMountedDisplay", "XRBase", "GameplayTags", "DeveloperSettings",
-			"Json", "JsonUtilities"
+			"Json", "JsonUtilities",
+			"AssetRegistry"
 		});
 		// No networking modules: multiplayer is paused.
 	}

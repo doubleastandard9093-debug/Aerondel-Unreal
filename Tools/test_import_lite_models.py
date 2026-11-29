@@ -284,6 +284,23 @@ class CppSafetyNet(unittest.TestCase):
         self.assertIn("if (!Path && State == Attack)", self.cpp)
         self.assertIn("if (!Path && State == Death)", self.cpp)
 
+    def test_runtime_discovers_idle_and_does_not_rewind_locomotion(self):
+        """Stale rigs.json must not freeze walk; frozen-walk idle is last resort only."""
+        self.assertIn("DiscoverClips", self.cpp)
+        self.assertIn("NormalizeClipName", self.cpp)
+        self.assertIn("MatchesIdle", self.cpp)
+        self.assertIn("GetAssetsByPath", self.cpp)
+        self.assertIn("IsPlaceholderIdle", self.cpp)
+        self.assertIn("bFrozenIdle", self.cpp)
+        self.assertIn("GetSingleNodeInstance", self.cpp)
+        self.assertIn("Playing == Seq", self.cpp)
+        self.assertIn("do not PlayAnimation again", self.cpp)
+        self.assertIn("clips: idle=", self.cpp)
+        self.assertIn("frozen-walk fallback", self.cpp)
+        char = (ROOT / "Source" / "Aerondel" / "Player" / "AerondelCharacter.cpp").read_text(encoding="utf-8")
+        self.assertIn("bDirectMove", char)
+        self.assertIn("GetPendingMovementInputVector", char)
+
     def test_unmapped_npcs_default_to_a_folk_or_obvious_creature_rig(self):
         self.assertIn("DefaultCharacterRig", self.cpp)
         self.assertIn("StableIdHash", self.cpp)
