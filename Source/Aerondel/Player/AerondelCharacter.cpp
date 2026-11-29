@@ -70,6 +70,11 @@ AAerondelCharacter::AAerondelCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Capsule(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	if (Capsule.Succeeded()) PlaceholderBody->SetStaticMesh(Capsule.Object);
 	PlaceholderBody->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.8f));
+	// Hidden until BeginPlay shows it only when the skeletal rig fails to apply.
+	// Leaving it visible by default stacked a cylinder on the adventurer mesh.
+	PlaceholderBody->SetVisibility(false);
+	PlaceholderBody->SetHiddenInGame(true);
+	AutoPossessPlayer = EAutoReceiveInput::Disabled;
 }
 
 void AAerondelCharacter::PawnClientRestart()
@@ -254,6 +259,33 @@ void AAerondelCharacter::Tick(float Dt)
 void AAerondelCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// A pawn placed in the map is not possessed; GameMode also spawns DefaultPawnClass
+	// at the PlayerStart, which looked like two characters in one spot. Hide and
+	// destroy the leftover. Skip this if we are already the possessed player.
+	if (!GetController())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Aerondel] Unpossessed player pawn %s was placed in the map; destroying it so Play does not show two bodies"), *GetName());
+		SetActorHiddenInGame(true);
+		SetActorEnableCollision(false);
+		SetActorTickEnabled(false);
+		if (PlaceholderBody)
+		{
+			PlaceholderBody->SetVisibility(false);
+			PlaceholderBody->SetHiddenInGame(true);
+		}
+		if (USkeletalMeshComponent* Sk = GetMesh())
+		{
+			Sk->SetVisibility(false);
+			Sk->SetHiddenInGame(true);
+			Sk->Stop();
+		}
+		if (UWorld* W = GetWorld())
+		{
+			FTimerHandle CullTimer;
+			W->GetTimerManager().SetTimer(CullTimer, this, &AAerondelCharacter::DestroyIfStillUnpossessed, 0.01f, false);
+		}
+		return;
+	}
 	// Lite rigs.js: the Adventurer stays animated on every tier (Low only drops its shadow / off-screen ticking).
 	if (USkeletalMeshComponent* Sk = GetMesh())
 	{
@@ -267,14 +299,24 @@ void AAerondelCharacter::BeginPlay()
 		if (bRigged)
 		{
 			Sk->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			if (PlaceholderBody) PlaceholderBody->SetVisibility(false);
+			if (PlaceholderBody)
+			{
+				PlaceholderBody->SetVisibility(false);
+				PlaceholderBody->SetHiddenInGame(true);
+			}
 			GetWorldTimerManager().SetTimer(GearTintTimer, this, &AAerondelCharacter::RefreshGearTint, 1.f, true);
 		}
 		else if (PlaceholderBody)
 		{
 			PlaceholderBody->SetVisibility(true);
+			PlaceholderBody->SetHiddenInGame(false);
 		}
 	}
+}
+
+void AAerondelCharacter::DestroyIfStillUnpossessed()
+{
+	if (!GetController()) Destroy();
 }
 
 void AAerondelCharacter::RefreshGearTint()

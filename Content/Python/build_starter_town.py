@@ -212,12 +212,45 @@ def _class_name(actor):
         return ""
 
 
+_PLAYER_PAWN_CLASSES = ("AerondelCharacter", "AerondelVRPawn")
+
+
+def _is_player_pawn_class(name):
+    n = name or ""
+    return n in _PLAYER_PAWN_CLASSES or n.endswith("AerondelCharacter") or n.endswith("AerondelVRPawn")
+
+
+def remove_placed_player_pawns():
+    """Remove map-placed player pawn classes.
+
+    GameMode always spawns the possessed DefaultPawnClass at Play, so a single
+    placed AerondelCharacter is not a 'duplicate' for the builder scan (cleanup
+    would leave it) but it stacks a second body on the player. Unique
+    user-placed props, NPCs, and other non-pawn actors are not touched.
+    Returns the number of pawns removed.
+    """
+    removed = 0
+    for a in list(_iter_actors()):
+        if not _is_player_pawn_class(_class_name(a)):
+            continue
+        _forget(a)
+        if try_call(actors, "destroy_actor", a, warn=False) is not False:
+            removed += 1
+    if removed:
+        unreal.log_warning(
+            "[Aerondel] Removed %d placed player pawn(s). GameMode spawns the player when you press Play."
+            % removed
+        )
+    return removed
+
+
 def remove_duplicate_builder_actors():
     """Destroy extra copies of builder-spawned actors that share a label and location.
 
     Only considers actors tagged AerondelBuilt:/laptop_chunk: or sitting in a builder folder.
     Never touches a unique (non-duplicate) actor, so user-placed actors are left alone.
-    Returns the number of actors removed.
+    Also removes map-placed AerondelCharacter / AerondelVRPawn leftovers (GameMode
+    spawns the player at Play). Returns the number of actors removed.
     """
     unreal.log_warning("[Aerondel] Duplicate cleanup started.")
     groups = {}
@@ -245,7 +278,11 @@ def remove_duplicate_builder_actors():
             _forget(extra)
             if try_call(actors, "destroy_actor", extra, warn=False) is not False:
                 removed += 1
+    pawn_removed = remove_placed_player_pawns()
+    removed += pawn_removed
     msg = "Removed %d duplicate builder actor%s from the current map." % (removed, "" if removed == 1 else "s")
+    if pawn_removed:
+        msg += " (%d were placed player pawns; GameMode spawns the player at Play.)" % pawn_removed
     unreal.log_warning("[Aerondel] " + msg)
     try:
         unreal.EditorDialog.show_message("Aerondel", msg, unreal.AppMsgType.OK)

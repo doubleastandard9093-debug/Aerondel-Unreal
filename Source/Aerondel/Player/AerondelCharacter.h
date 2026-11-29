@@ -47,6 +47,7 @@ public:
 
 	virtual void Tick(float Dt) override;
 	virtual void BeginPlay() override;
+	void DestroyIfStillUnpossessed();
 	/** Plays a one-shot on the rigged body (attack, hit, gather); no-op with the placeholder capsule. */
 	void PlayBodyAnim(FName State);
 	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;

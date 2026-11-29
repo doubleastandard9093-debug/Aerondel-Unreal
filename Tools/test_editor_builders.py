@@ -1018,6 +1018,11 @@ class EditorBuilders(unittest.TestCase):
         self.assertIn("def rebuild_built_index(", src)
         self.assertIn("is_builder_actor", src)
         self.assertIn("Never touches a unique", src)
+        self.assertIn("def remove_placed_player_pawns(", src)
+        self.assertIn("_PLAYER_PAWN_CLASSES", src)
+        self.assertIn("AerondelCharacter", src)
+        self.assertIn("AerondelVRPawn", src)
+        self.assertIn("remove_placed_player_pawns()", src)
         # spawn accepts a key and reuses
         self.assertIn("key=None, name=None, folder=None", src)
         self.assertIn("take_existing(k)", src)

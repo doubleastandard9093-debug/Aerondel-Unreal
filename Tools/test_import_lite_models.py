@@ -298,8 +298,14 @@ class CppSafetyNet(unittest.TestCase):
         self.assertIn("clips: idle=", self.cpp)
         self.assertIn("frozen-walk fallback", self.cpp)
         char = (ROOT / "Source" / "Aerondel" / "Player" / "AerondelCharacter.cpp").read_text(encoding="utf-8")
+        self.assertIn("PlaceholderBody->SetVisibility(false)", char)
+        self.assertIn("AutoPossessPlayer = EAutoReceiveInput::Disabled", char)
+        self.assertIn("DestroyIfStillUnpossessed", char)
         self.assertIn("bDirectMove", char)
         self.assertIn("GetPendingMovementInputVector", char)
+        gm = (ROOT / "Source" / "Aerondel" / "Core" / "AerondelGameMode.cpp").read_text(encoding="utf-8")
+        self.assertIn("CullLeftoverPlayerPawns", gm)
+        self.assertIn("leftover unpossessed player pawn", gm)
 
     def test_unmapped_npcs_default_to_a_folk_or_obvious_creature_rig(self):
         self.assertIn("DefaultCharacterRig", self.cpp)
