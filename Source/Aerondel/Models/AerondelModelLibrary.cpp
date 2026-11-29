@@ -20,13 +20,17 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Char.h"
+#include "Misc/PackageName.h"
+#include "Modules/ModuleManager.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Animation/AnimSingleNodeInstance.h"
 
 static TAutoConsoleVariable<int32> CVarAerondelBindPose(TEXT("aerondel.Rig.BindPose"), 0,
 	TEXT("Pose diagnostic: 0 = animate normally, 1 = hold the player rig in its bind (reference) pose, 2 = all rigs in bind pose."));
 
 namespace AerondelRigs
 {
-	struct FRig { FString Mesh; TMap<FName, FString> Anims; TMap<FName, float> AnimRates; TOptional<float> Yaw, Pitch, Roll; };
+	struct FRig { FString Mesh; TMap<FName, FString> Anims; TMap<FName, float> AnimRates; TOptional<float> Yaw, Pitch, Roll; bool bClipsResolved = false; bool bClipsLogged = false; };
 	static bool bLoaded = false;
 	static TMap<FString, FRig> Rigs;
 	static TMap<FString, FString> Monsters, Npcs;
@@ -199,6 +203,132 @@ namespace AerondelRigs
 		UE_LOG(LogTemp, Log, TEXT("[Aerondel] rigs.json: %d rigs, %d monster mappings, %d npc mappings, extra rotation P%.1f Y%.1f R%.1f"),
 			Rigs.Num(), Monsters.Num(), Npcs.Num(), Pitch, Yaw, Roll);
 	}
+
+	static FString AssetLabel(const FString* Path)
+	{
+		if (!Path || Path->IsEmpty()) return TEXT("none");
+		return FSoftObjectPath(*Path).GetAssetName();
+	}
+
+	static FString NormalizeClipName(const FString& AssetName)
+	{
+		FString N = AssetName;
+		int32 Bar = INDEX_NONE;
+		if (N.FindLastChar(TEXT('|'), Bar)) N.RightChopInline(Bar + 1);
+		N.TrimStartAndEndInline();
+		const FString Lower = N.ToLower();
+		const int32 AnimAt = Lower.Find(TEXT("_anim_"));
+		if (AnimAt != INDEX_NONE) return Lower.Mid(AnimAt + 6);
+		if (Lower.StartsWith(TEXT("anim_"))) return Lower.Mid(5);
+		return Lower;
+	}
+
+	static bool EndsToken(const FString& N, const TCHAR* Tok)
+	{
+		if (N.Equals(Tok, ESearchCase::IgnoreCase)) return true;
+		const FString A = FString(TEXT("_")) + Tok;
+		const FString B = FString(TEXT("-")) + Tok;
+		return N.EndsWith(A, ESearchCase::IgnoreCase) || N.EndsWith(B, ESearchCase::IgnoreCase);
+	}
+
+	static bool MatchesIdle(const FString& N)
+	{
+		if (EndsToken(N, TEXT("idle")))
+		{
+			// Idle_HitReact / Jump_ToIdle / Idle_Gun_Shoot are not a standing idle.
+			return !N.Contains(TEXT("hit")) && !N.Contains(TEXT("toidle")) && !N.Contains(TEXT("to_idle"))
+				&& !N.Contains(TEXT("shoot")) && !N.Contains(TEXT("gun"));
+		}
+		return EndsToken(N, TEXT("spider_idle")) || EndsToken(N, TEXT("flying_idle")) || EndsToken(N, TEXT("idle_neutral"))
+			|| EndsToken(N, TEXT("idle_2")) || EndsToken(N, TEXT("idle_headlow")) || EndsToken(N, TEXT("idle_head_low"))
+			|| EndsToken(N, TEXT("stand")) || EndsToken(N, TEXT("breathe")) || EndsToken(N, TEXT("rest"));
+	}
+
+	static bool MatchesWalk(const FString& N)
+	{
+		return EndsToken(N, TEXT("walk")) || N.Contains(TEXT("spider_walk")) || N.Contains(TEXT("fast_flying")) || N.Contains(TEXT("walk"));
+	}
+
+	static bool MatchesRun(const FString& N)
+	{
+		return EndsToken(N, TEXT("run")) || EndsToken(N, TEXT("gallop")) || EndsToken(N, TEXT("sprint"))
+			|| N.Contains(TEXT("spider_walk")) || N.Contains(TEXT("fast_flying")) || N.Contains(TEXT("run"));
+	}
+
+	static bool MatchesAttack(const FString& N)
+	{
+		return N.Contains(TEXT("sword_slash")) || N.Contains(TEXT("attack-melee")) || N.Contains(TEXT("spider_attack"))
+			|| N.Contains(TEXT("bite_front")) || N.Contains(TEXT("headbutt")) || N.Contains(TEXT("attack_kick"))
+			|| EndsToken(N, TEXT("slash")) || EndsToken(N, TEXT("stab")) || EndsToken(N, TEXT("attack"))
+			|| EndsToken(N, TEXT("punch")) || EndsToken(N, TEXT("weapon"))
+			|| N.Contains(TEXT("bite")) || N.Contains(TEXT("punch")) || N.Contains(TEXT("slash"))
+			|| N.Contains(TEXT("stab")) || N.Contains(TEXT("kick")) || N.Contains(TEXT("cast"))
+			|| N.Contains(TEXT("swing")) || N.Contains(TEXT("spell")) || N.Contains(TEXT("shoot")) || N.Contains(TEXT("attack"));
+	}
+
+	static bool IsPlaceholderIdle(const FRig& Rig)
+	{
+		const FString* Idle = Rig.Anims.Find(TEXT("idle"));
+		if (!Idle) return true;
+		const FString* Walk = Rig.Anims.Find(TEXT("walk"));
+		const FString* Run = Rig.Anims.Find(TEXT("run"));
+		return (Walk && *Idle == *Walk) || (Run && *Idle == *Run);
+	}
+
+	// If rigs.json is stale (no idle, or idle was the frozen-walk fallback), find
+	// Interchange-prefixed AnimSequences next to the mesh (Adventurer_Idle, Anim_Idle, ...).
+	static void DiscoverClips(FRig& Rig)
+	{
+		if (Rig.bClipsResolved) return;
+		Rig.bClipsResolved = true;
+		if (Rig.Mesh.IsEmpty()) return;
+		const FString Package = FSoftObjectPath(Rig.Mesh).GetLongPackageName();
+		const FString Folder = FPackageName::GetLongPackagePath(Package);
+		if (Folder.IsEmpty()) return;
+
+		IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+#if WITH_EDITOR
+		AR.ScanPathsSynchronous({ Folder }, true);
+#endif
+		TArray<FAssetData> Assets;
+		AR.GetAssetsByPath(FName(*Folder), Assets, true);
+		TArray<TPair<FString, FString>> Found;
+		const FTopLevelAssetPath AnimClass = UAnimSequence::StaticClass()->GetClassPathName();
+		for (const FAssetData& A : Assets)
+		{
+			if (A.AssetClassPath != AnimClass) continue;
+			Found.Emplace(NormalizeClipName(A.AssetName.ToString()), A.GetObjectPathString());
+		}
+		auto Fill = [&Rig, &Found](FName State, bool (*Match)(const FString&), bool bOverwritePlaceholder)
+		{
+			if (Rig.Anims.Contains(State) && !(bOverwritePlaceholder && State == FName(TEXT("idle")) && IsPlaceholderIdle(Rig))) return;
+			for (const TPair<FString, FString>& P : Found)
+			{
+				if (!Match(P.Key)) continue;
+				Rig.Anims.Add(State, P.Value);
+				if (State == FName(TEXT("idle"))) Rig.AnimRates.Remove(FName(TEXT("idle"))); // real idle: drop stale rate 0
+				return;
+			}
+		};
+		Fill(TEXT("idle"), MatchesIdle, true);
+		Fill(TEXT("walk"), MatchesWalk, false);
+		Fill(TEXT("run"), MatchesRun, false);
+		Fill(TEXT("attack"), MatchesAttack, false);
+	}
+
+	static void LogClipsOnce(FRig& Rig, const FString& K)
+	{
+		if (Rig.bClipsLogged) return;
+		Rig.bClipsLogged = true;
+		const FString* Idle = Rig.Anims.Find(TEXT("idle"));
+		FString IdleKind = AssetLabel(Idle);
+		if (!Idle) IdleKind = TEXT("none");
+		else if (IsPlaceholderIdle(Rig)) IdleKind += TEXT(" (frozen-walk fallback)");
+		else IdleKind += TEXT(" (real)");
+		UE_LOG(LogTemp, Log, TEXT("[Aerondel] %s clips: idle=%s walk=%s attack=%s"),
+			*K, *IdleKind, *AssetLabel(Rig.Anims.Find(TEXT("walk"))), *AssetLabel(Rig.Anims.Find(TEXT("attack"))));
+	}
+
 }
 
 void UAerondelModelLibrary::ReloadRigTable() { AerondelRigs::bLoaded = false; AerondelRigs::Load(); }
@@ -305,9 +435,10 @@ void UAerondelModelLibrary::SetAnimState(USkeletalMeshComponent* Comp, FName Sta
 	static const FName Death(TEXT("death")), Attack(TEXT("attack")), Hit(TEXT("hit")), Idle(TEXT("idle"));
 	if (Cur == Death && State != Idle) return; // stays down until respawn (ApplyRig / idle)
 	const bool bOneShot = State == Attack || State == Hit || State == Death || State == FName(TEXT("gather"));
-	if (Cur == State && (!bOneShot || State == Death || Comp->IsPlaying())) return; // one-shots may replay once finished
 	if (!bOneShot && (Cur == Attack || Cur == Hit || Cur == FName(TEXT("gather"))) && Comp->IsPlaying()) return; // let the swing finish
-	const AerondelRigs::FRig* Rig = AerondelRigs::Rigs.Find(K); if (!Rig) return;
+	AerondelRigs::FRig* Rig = AerondelRigs::Rigs.Find(K); if (!Rig) return;
+	AerondelRigs::DiscoverClips(*Rig);
+	AerondelRigs::LogClipsOnce(*Rig, K);
 	const int32 BindMode = GetBindPoseMode();
 	if (BindMode >= 2 || (BindMode == 1 && K == AerondelRigs::Player))
 	{
@@ -325,13 +456,32 @@ void UAerondelModelLibrary::SetAnimState(USkeletalMeshComponent* Comp, FName Sta
 	const FName Walk(TEXT("walk")), Run(TEXT("run"));
 	const FString* Path = Rig->Anims.Find(State);
 	float PlayRate = 1.f;
-	if (const float* Rate = Rig->AnimRates.Find(State)) PlayRate = *Rate;
-	if (!Path && State == Run) Path = Rig->Anims.Find(Walk);
-	if (!Path && State == Idle)
+	bool bFrozenIdle = false;
+	// Frozen-walk (rate 0) is only for idle, and only when no real idle clip exists at all.
+	// Never apply a 0 rate to walk/run — that froze the mid-stride first frame while moving.
+	if (State == Idle)
 	{
-		Path = Rig->Anims.Find(Walk);
-		if (!Path) Path = Rig->Anims.Find(Run);
-		PlayRate = 0.f; // first frame of walk/run, frozen, instead of the T/reference pose
+		if (!Path || AerondelRigs::IsPlaceholderIdle(*Rig))
+		{
+			const FString* RealIdle = Path;
+			if (Path && AerondelRigs::IsPlaceholderIdle(*Rig)) Path = nullptr;
+			if (!Path) Path = Rig->Anims.Find(Walk);
+			if (!Path) Path = Rig->Anims.Find(Run);
+			if (Path)
+			{
+				PlayRate = 0.f;
+				bFrozenIdle = true;
+			}
+			else Path = RealIdle;
+		}
+	}
+	else
+	{
+		if (const float* Rate = Rig->AnimRates.Find(State))
+		{
+			if (*Rate > KINDA_SMALL_NUMBER) PlayRate = *Rate;
+		}
+		if (!Path && State == Run) Path = Rig->Anims.Find(Walk);
 	}
 	if (!Path && State == Attack)
 	{
@@ -362,6 +512,35 @@ void UAerondelModelLibrary::SetAnimState(USkeletalMeshComponent* Comp, FName Sta
 			TEXT("no clip for this state (rigs.json states: %s)"), Have.IsEmpty() ? TEXT("none") : *Have));
 		return;
 	}
+
+	auto ApplyRate = [Comp, PlayRate, bFrozenIdle](bool bStartIfStopped)
+	{
+		Comp->SetPlayRate(PlayRate);
+		if (UAnimSingleNodeInstance* Node = Comp->GetSingleNodeInstance())
+		{
+			Node->SetPlayRate(PlayRate);
+			if (bFrozenIdle)
+			{
+				Node->SetPosition(0.f, false);
+				Node->SetPlaying(false);
+			}
+			else if (bStartIfStopped && !Node->IsPlaying()) Node->SetPlaying(true);
+		}
+		else if (bFrozenIdle)
+		{
+			Comp->SetPosition(0.f, false);
+		}
+		else if (bStartIfStopped && !Comp->IsPlaying()) Comp->Play(true);
+	};
+
+	// Already in this state: fix a leftover 0 rate, but do not PlayAnimation again
+	// (that rewinds to frame 0 every tick and looks frozen mid-stride).
+	if (Cur == State && (!bOneShot || State == Death || Comp->IsPlaying() || bFrozenIdle))
+	{
+		ApplyRate(true);
+		return;
+	}
+
 	UAnimSequence* Seq = LoadObject<UAnimSequence>(nullptr, **Path);
 	FString Why;
 	if (!AerondelRigs::AnimUsable(Seq, Comp->GetSkeletalMeshAsset(), Why))
@@ -369,14 +548,24 @@ void UAerondelModelLibrary::SetAnimState(USkeletalMeshComponent* Comp, FName Sta
 		AerondelRigs::HoldRefPose(Comp, *Why);
 		return;
 	}
+	UAnimationAsset* Playing = nullptr;
+	if (UAnimSingleNodeInstance* Node = Comp->GetSingleNodeInstance()) Playing = Node->GetAnimationAsset();
 	AerondelRigs::StripTags(Comp, false, true);
 	Comp->ComponentTags.Add(FName(*(TEXT("AerondelAnim:") + State.ToString())));
 	const bool bLoop = !bOneShot;
+	if (Playing == Seq)
+	{
+		// Same clip (idle fallback is the walk sequence): change rate only, do not rewind.
+		if (UAnimSingleNodeInstance* Node = Comp->GetSingleNodeInstance()) Node->SetLooping(bLoop);
+		ApplyRate(true);
+		return;
+	}
 	Comp->PlayAnimation(Seq, bLoop);
-	Comp->SetPlayRate(PlayRate);
-	if (PlayRate <= KINDA_SMALL_NUMBER)
+	ApplyRate(false);
+	if (bFrozenIdle)
 	{
 		Comp->SetPosition(0.f, false);
+		if (UAnimSingleNodeInstance* Node = Comp->GetSingleNodeInstance()) Node->SetPlaying(false);
 	}
 }
 

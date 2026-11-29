@@ -284,6 +284,29 @@ class CppSafetyNet(unittest.TestCase):
         self.assertIn("if (!Path && State == Attack)", self.cpp)
         self.assertIn("if (!Path && State == Death)", self.cpp)
 
+    def test_runtime_discovers_idle_and_does_not_rewind_locomotion(self):
+        """Stale rigs.json must not freeze walk; frozen-walk idle is last resort only."""
+        self.assertIn("DiscoverClips", self.cpp)
+        self.assertIn("NormalizeClipName", self.cpp)
+        self.assertIn("MatchesIdle", self.cpp)
+        self.assertIn("GetAssetsByPath", self.cpp)
+        self.assertIn("IsPlaceholderIdle", self.cpp)
+        self.assertIn("bFrozenIdle", self.cpp)
+        self.assertIn("GetSingleNodeInstance", self.cpp)
+        self.assertIn("Playing == Seq", self.cpp)
+        self.assertIn("do not PlayAnimation again", self.cpp)
+        self.assertIn("clips: idle=", self.cpp)
+        self.assertIn("frozen-walk fallback", self.cpp)
+        char = (ROOT / "Source" / "Aerondel" / "Player" / "AerondelCharacter.cpp").read_text(encoding="utf-8")
+        self.assertIn("PlaceholderBody->SetVisibility(false)", char)
+        self.assertIn("AutoPossessPlayer = EAutoReceiveInput::Disabled", char)
+        self.assertIn("DestroyIfStillUnpossessed", char)
+        self.assertIn("bDirectMove", char)
+        self.assertIn("GetPendingMovementInputVector", char)
+        gm = (ROOT / "Source" / "Aerondel" / "Core" / "AerondelGameMode.cpp").read_text(encoding="utf-8")
+        self.assertIn("CullLeftoverPlayerPawns", gm)
+        self.assertIn("leftover unpossessed player pawn", gm)
+
     def test_unmapped_npcs_default_to_a_folk_or_obvious_creature_rig(self):
         self.assertIn("DefaultCharacterRig", self.cpp)
         self.assertIn("StableIdHash", self.cpp)

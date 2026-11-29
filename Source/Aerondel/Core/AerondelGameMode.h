@@ -16,4 +16,8 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category="Aerondel") TSubclassOf<APawn> DesktopPawnClass;
 	UPROPERTY(EditDefaultsOnly, Category="Aerondel") TSubclassOf<APawn> VRPawnClass;
+
+private:
+	/** Destroys unpossessed AerondelCharacter / AerondelVRPawn leftovers placed in the map. */
+	void CullLeftoverPlayerPawns();
 };

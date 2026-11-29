@@ -31,6 +31,8 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputCoreTypes.h"
+#include "AIController.h"
+#include "Navigation/PathFollowingComponent.h"
 
 AAerondelCharacter::AAerondelCharacter()
 {
@@ -68,6 +70,11 @@ AAerondelCharacter::AAerondelCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Capsule(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	if (Capsule.Succeeded()) PlaceholderBody->SetStaticMesh(Capsule.Object);
 	PlaceholderBody->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.8f));
+	// Hidden until BeginPlay shows it only when the skeletal rig fails to apply.
+	// Leaving it visible by default stacked a cylinder on the adventurer mesh.
+	PlaceholderBody->SetVisibility(false);
+	PlaceholderBody->SetHiddenInGame(true);
+	AutoPossessPlayer = EAutoReceiveInput::Disabled;
 }
 
 void AAerondelCharacter::PawnClientRestart()
@@ -219,13 +226,24 @@ void AAerondelCharacter::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (UVenturesFeature* V = UVenturesFeature::Get(this)) V->TickClimb(Dt);
+	TickDirectMove(Dt);
 	if (bRigged && !UAerondelModelLibrary::IsBusy(GetMesh()))
 	{
-		const float V = GetVelocity().Size2D();
+		float V = GetVelocity().Size2D();
+		if (const UCharacterMovementComponent* Move = GetCharacterMovement()) V = FMath::Max(V, Move->Velocity.Size2D());
+		// Click-to-move / pending input can lag a frame behind velocity; do not stay on frozen idle then.
+		if (bDirectMove) V = FMath::Max(V, 100.f);
+		if (GetPendingMovementInputVector().Size2D() > 0.01f || GetLastMovementInputVector().Size2D() > 0.01f) V = FMath::Max(V, 100.f);
+		if (const AAIController* AIC = Cast<AAIController>(GetController()))
+		{
+			if (const UPathFollowingComponent* PF = AIC->GetPathFollowingComponent())
+			{
+				if (PF->GetStatus() == EPathFollowingStatus::Moving) V = FMath::Max(V, 100.f);
+			}
+		}
 		UAerondelModelLibrary::SetAnimState(GetMesh(), V > 330.f ? FName(TEXT("run")) : V > 20.f ? FName(TEXT("walk")) : FName(TEXT("idle")));
 	}
 	SpringArm->TargetArmLength = FMath::FInterpTo(SpringArm->TargetArmLength, TargetArm, Dt, 10.f);
-	TickDirectMove(Dt);
 	AActor* T = Pending.Get();
 	IAerondelInteractable* I = Cast<IAerondelInteractable>(T);
 	if (I && AInteractableActor::InRange(this, I, 1.f))
@@ -241,6 +259,33 @@ void AAerondelCharacter::Tick(float Dt)
 void AAerondelCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// A pawn placed in the map is not possessed; GameMode also spawns DefaultPawnClass
+	// at the PlayerStart, which looked like two characters in one spot. Hide and
+	// destroy the leftover. Skip this if we are already the possessed player.
+	if (!GetController())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Aerondel] Unpossessed player pawn %s was placed in the map; destroying it so Play does not show two bodies"), *GetName());
+		SetActorHiddenInGame(true);
+		SetActorEnableCollision(false);
+		SetActorTickEnabled(false);
+		if (PlaceholderBody)
+		{
+			PlaceholderBody->SetVisibility(false);
+			PlaceholderBody->SetHiddenInGame(true);
+		}
+		if (USkeletalMeshComponent* Sk = GetMesh())
+		{
+			Sk->SetVisibility(false);
+			Sk->SetHiddenInGame(true);
+			Sk->Stop();
+		}
+		if (UWorld* W = GetWorld())
+		{
+			FTimerHandle CullTimer;
+			W->GetTimerManager().SetTimer(CullTimer, this, &AAerondelCharacter::DestroyIfStillUnpossessed, 0.01f, false);
+		}
+		return;
+	}
 	// Lite rigs.js: the Adventurer stays animated on every tier (Low only drops its shadow / off-screen ticking).
 	if (USkeletalMeshComponent* Sk = GetMesh())
 	{
@@ -254,14 +299,24 @@ void AAerondelCharacter::BeginPlay()
 		if (bRigged)
 		{
 			Sk->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			if (PlaceholderBody) PlaceholderBody->SetVisibility(false);
+			if (PlaceholderBody)
+			{
+				PlaceholderBody->SetVisibility(false);
+				PlaceholderBody->SetHiddenInGame(true);
+			}
 			GetWorldTimerManager().SetTimer(GearTintTimer, this, &AAerondelCharacter::RefreshGearTint, 1.f, true);
 		}
 		else if (PlaceholderBody)
 		{
 			PlaceholderBody->SetVisibility(true);
+			PlaceholderBody->SetHiddenInGame(false);
 		}
 	}
+}
+
+void AAerondelCharacter::DestroyIfStillUnpossessed()
+{
+	if (!GetController()) Destroy();
 }
 
 void AAerondelCharacter::RefreshGearTint()
