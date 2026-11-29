@@ -57,6 +57,13 @@ def V(x, y, z):
 BUILT_PREFIX = "AerondelBuilt:"
 _built_index = None  # key -> [actors]; None means "not built yet"
 
+def folder_of(actor):
+    """Actor outliner folder as a plain str (Unreal returns unreal.Name; empty shows as 'None')."""
+    f = try_call(actor, "get_folder_path", default="", warn=False)
+    f = str(f) if f is not None else ""
+    return "" if f == "None" else f
+
+
 def built_key(folder, name, loc):
     """Stable id for a builder actor: folder/label @ quantized cm location."""
     try:
@@ -90,7 +97,7 @@ def actor_built_key(actor):
 
 def actor_label_loc_key(actor):
     lab = try_call(actor, "get_actor_label", default="", warn=False) or ""
-    folder = try_call(actor, "get_folder_path", default="", warn=False) or ""
+    folder = folder_of(actor)
     loc = try_call(actor, "get_actor_location", default=None, warn=False)
     if not lab or loc is None:
         return None
@@ -191,7 +198,7 @@ def is_builder_actor(actor):
             return True
     except Exception:
         pass
-    folder = try_call(actor, "get_folder_path", default="", warn=False) or ""
+    folder = folder_of(actor)
     for prefix in _BUILDER_FOLDER_PREFIXES:
         if folder == prefix or folder.startswith(prefix + "/"):
             return True
