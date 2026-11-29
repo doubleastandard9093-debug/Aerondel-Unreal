@@ -219,6 +219,7 @@ def remove_duplicate_builder_actors():
     Never touches a unique (non-duplicate) actor, so user-placed actors are left alone.
     Returns the number of actors removed.
     """
+    unreal.log_warning("[Aerondel] Duplicate cleanup started.")
     groups = {}
     for a in _iter_actors():
         if not is_builder_actor(a):
@@ -244,8 +245,10 @@ def remove_duplicate_builder_actors():
             _forget(extra)
             if try_call(actors, "destroy_actor", extra, warn=False) is not False:
                 removed += 1
+    msg = "Removed %d duplicate builder actor%s from the current map." % (removed, "" if removed == 1 else "s")
+    unreal.log_warning("[Aerondel] " + msg)
     try:
-        unreal.log("[Aerondel] Removed %d duplicate builder actor%s from the current map." % (removed, "" if removed == 1 else "s"))
+        unreal.EditorDialog.show_message("Aerondel", msg, unreal.AppMsgType.OK)
     except Exception:
         pass
     rebuild_built_index()
