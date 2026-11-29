@@ -139,7 +139,7 @@ def build_world_base(w, half, task):
     task.frame("Ground and lighting")
     bst.environment()
     for a in (try_call(actors, "get_all_level_actors", default=None) or []):  # replace the starter-town ground/fences with a world-sized one
-        if try_call(a, "get_folder_path", default="", warn=False) == "Environment" and try_call(a, "get_actor_label", default="", warn=False) in ("Ground", "Town square", "Fence N", "Fence S", "Fence W", "NavMeshBounds", "PlayerStart"):
+        if str(try_call(a, "get_folder_path", default="", warn=False) or "") == "Environment" and try_call(a, "get_actor_label", default="", warn=False) in ("Ground", "Town square", "Fence N", "Fence S", "Fence W", "NavMeshBounds", "PlayerStart"):
             try_call(actors, "destroy_actor", a)
     box("Ground", "Environment", (0, -0.05, 0), (half * 2, 0.1, half * 2), mat("Grass", (0.3, 0.45, 0.2), 0.95))
     nav = spawn(unreal.NavMeshBoundsVolume, V(0, 2, 0), name="NavMeshBounds", folder="Environment")
