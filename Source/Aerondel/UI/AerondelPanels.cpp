@@ -1,4 +1,5 @@
 #include "UI/AerondelPanels.h"
+#include "Algo/Sort.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
 #include "World/AerondelRelevance.h"
@@ -662,7 +663,7 @@ void FAerondelPanels::Build(UWorld* W, FName Panel, AActor* Ctx, FGPanelModel& M
 			TWeakObjectPtr<AStation> WS = St;
 			TWeakObjectPtr<APawn> WP = Pawn;
 			TArray<URecipeDef*> Recs = St->GetRecipes();
-			Recs.Sort([](const URecipeDef* A, const URecipeDef* B)
+			Algo::Sort(Recs, [](const URecipeDef* A, const URecipeDef* B)
 			{
 				if (!A || !B) return B != nullptr;
 				if (A->LevelRequired != B->LevelRequired) return A->LevelRequired < B->LevelRequired;
