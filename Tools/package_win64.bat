@@ -1,13 +1,17 @@
 @echo off
 rem Aerondel - package a Win64 Development build (cook + stage + pak) for a weak laptop GPU/CPU.
 rem Usage: double-click, or run from any folder:  Tools\package_win64.bat
-rem Override paths:  set UE_ROOT=D:\Epic\UE_5.8  before running.
+rem Low-disk mode (skip Zen DDC disk writes):     Tools\package_win64.bat -noddc   (or set AERONDEL_NO_DDC=1)
+rem Optional archive to another drive/SSD:        set AERONDEL_ARCHIVE_DIR=D:\AerondelBuild
+rem Override UE path:                             set UE_ROOT=D:\Epic\UE_5.8
 rem Day-to-day C++ compile is root Build.bat (incremental by default). This script always cooks.
 setlocal
 if "%UE_ROOT%"=="" set "UE_ROOT=C:\Program Files\Epic Games\UE_5.8"
 set "PROJECT=C:\Dev\Aerondel-Unreal\Aerondel.uproject"
-set "OUT=C:\Dev\AerondelBuild"
+set "STAGE_OUT=C:\Dev\Aerondel-Unreal\Saved\StagedBuilds\Windows"
 set "UAT=%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat"
+
+if /I "%~1"=="-noddc" set "AERONDEL_NO_DDC=1"
 
 if not exist "%UAT%" (
   echo [Aerondel] RunUAT not found at "%UAT%". Set UE_ROOT to your Unreal 5.8 install folder.
@@ -28,19 +32,36 @@ if not "%AERONDEL_ALLOW_PARTIAL%"=="1" (
     exit /b 2
   )
 )
-echo [Aerondel] Packaging Win64 Development to %OUT% ... this takes a while; close the editor first.
+
+set "EXTRA_ARGS="
+if "%AERONDEL_NO_DDC%"=="1" (
+  set "EXTRA_ARGS=%EXTRA_ARGS% -ddc=None"
+  echo [Aerondel] Low-disk mode: skipping Zen DDC disk writes ^(-ddc=None^).
+)
+if not "%AERONDEL_ARCHIVE_DIR%"=="" (
+  set "EXTRA_ARGS=%EXTRA_ARGS% -archive -archivedirectory="%AERONDEL_ARCHIVE_DIR%""
+  echo [Aerondel] Archiving packaged build to %AERONDEL_ARCHIVE_DIR%
+) else (
+  echo [Aerondel] Skipping duplicate -archive copy to save disk space. Output: %STAGE_OUT%
+)
+
+echo [Aerondel] Packaging Win64 Development ... this takes a while; close the editor first.
 call "%UAT%" BuildCookRun ^
   -project="%PROJECT%" ^
   -noP4 -utf8output ^
   -platform=Win64 -clientconfig=Development ^
-  -build -cook -stage -pak -iostore -package -archive ^
-  -archivedirectory="%OUT%" ^
+  -build -cook -stage -pak -iostore -package ^
   -nocompileeditor -unattended ^
-  -MaxParallelActions=1
+  -MaxParallelActions=1 ^
+  %EXTRA_ARGS%
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
   echo [Aerondel] Packaging FAILED with code %RC%. Log: %APPDATA%\Unreal Engine\AutomationTool\Logs
   exit /b %RC%
 )
-echo [Aerondel] Done. Run %OUT%\Windows\Aerondel.exe
+if not "%AERONDEL_ARCHIVE_DIR%"=="" (
+  echo [Aerondel] Done. Run %AERONDEL_ARCHIVE_DIR%\Windows\Aerondel.exe
+) else (
+  echo [Aerondel] Done. Run %STAGE_OUT%\Aerondel.exe
+)
 endlocal
