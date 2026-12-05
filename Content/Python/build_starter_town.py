@@ -177,13 +177,13 @@ def take_existing(key):
 # Builder-owned folders / classes used to detect duplicates on maps built before AerondelBuilt tags existed.
 _BUILDER_FOLDER_PREFIXES = (
     "Environment", "Water", "Paths", "Landmarks", "Cave", "Sea", "Towns", "Town", "Resources",
-    "FeatureSites", "Mobs", "NPCs", "Places", "Festival",
+    "FeatureSites", "Mobs", "NPCs", "Places", "Festival", "Activities",
 )
 _BUILDER_CLASSES = {
     "StaticMeshActor", "ResourceNode", "TextRenderActor", "QuestPlaceVolume", "NavMeshBoundsVolume",
     "PlayerStart", "AerondelMob", "NpcTalk", "Door", "Station", "BankChest", "AerondelPropInstances",
     "AerondelFire", "PointLight", "DirectionalLight", "SkyAtmosphere", "SkyLight",
-    "ExponentialHeightFog", "PostProcessVolume",
+    "ExponentialHeightFog", "PostProcessVolume", "AgilityObstacleActor", "ThieveTarget", "RuneAltar",
 }
 
 

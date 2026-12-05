@@ -40,6 +40,8 @@ for need in ("RemoveFromSlot(InventorySlot, 1)", "BuryXp(", 'FindSkill(TEXT("pra
 if "BuryBones(InventorySlot)" not in stats.split("bool UPlayerStatsComponent::UseInventorySlot")[1].split("bool UPlayerStatsComponent::BuryBones")[0]:
     errs.append("UseInventorySlot should route bones to BuryBones (desktop click / VR 'Use')")
 if "BuryAll" not in stats or "SetTimer(BuryTimer" not in stats: errs.append("Bury all timer missing")
+tick = stats.split("void UPlayerStatsComponent::BuryTick()")[1].split("bool UPlayerStatsComponent::CleanHerb")[0]
+if "GetVelocity()" not in tick or "GetTarget()" not in tick: errs.append("Bury all should stop when the player moves or starts a fight")
 if "ClearTimer(BuryTimer)" not in stats: errs.append("Bury all must clear its timer when done")
 panels = R("Source/Aerondel/UI/AerondelPanels.cpp")
 if "BuryAll(" not in panels or 'TEXT("Bury")' not in panels: errs.append("Inventory panel (VR wrist) needs Bury / Bury all")

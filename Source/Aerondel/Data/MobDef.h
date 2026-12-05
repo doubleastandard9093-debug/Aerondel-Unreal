@@ -25,6 +25,8 @@ public:
 	/** Placeholder body size in cm (until real meshes exist). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Mob") FVector BodySize = FVector(90, 170, 110);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Mob") TArray<FDropEntry> Drops;
+	/** Townsfolk: also pickpocketable through this thieveTargets id (None = attack only). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Mob") FName ThieveTarget;
 
 	// ---- Web-build parity ----
 	/** Optional title shown under bosses' names. */

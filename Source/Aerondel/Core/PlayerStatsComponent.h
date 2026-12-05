@@ -58,6 +58,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category="Stats") int32 PoisonImmuneTicks = 0;
 	UPROPERTY(BlueprintReadOnly, Category="Stats") float RunEnergy = 100.f;
 	UPROPERTY(BlueprintReadWrite, Category="Stats") bool bRunning = false;
+	/** Runtime click mode (not saved): true = clicking townsfolk pickpockets them, false = attacks them. Toggle on the inventory panel. */
+	UPROPERTY(BlueprintReadWrite, Category="Stats") bool bPickpocketClicks = true;
 	UPROPERTY(BlueprintReadOnly, Category="Stats") float Adrenaline = 0.f;
 	/** Owned tools (the toolbelt). The best one per type that your level allows is used. */
 	UPROPERTY(BlueprintReadOnly, Category="Stats") TArray<TObjectPtr<UItemDef>> Toolbelt;

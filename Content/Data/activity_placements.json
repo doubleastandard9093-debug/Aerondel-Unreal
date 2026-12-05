@@ -1,0 +1,171 @@
+{
+ "_note": "Positions mirror Gielinor-Lite js/world.js (metres, web axes: x east, z south-ish). Read by Content/Python/place_activities.py. Course ids use Unreal's town names (portsarim -> saltreach).",
+ "agility": {
+  "larkhaven": [
+   [
+    16,
+    33,
+    22,
+    33
+   ],
+   [
+    23.5,
+    33,
+    26.5,
+    33
+   ],
+   [
+    28,
+    34,
+    28,
+    40
+   ],
+   [
+    26,
+    42,
+    19,
+    42
+   ]
+  ],
+  "highcrest": [
+   [
+    100,
+    -22,
+    100,
+    -19
+   ],
+   [
+    100,
+    -17,
+    106,
+    -17
+   ],
+   [
+    107.5,
+    -17,
+    110.5,
+    -17
+   ],
+   [
+    111.5,
+    -19,
+    111.5,
+    -25
+   ]
+  ],
+  "saltreach": [
+   [
+    -64,
+    70,
+    -64,
+    73
+   ],
+   [
+    -64,
+    75,
+    -58,
+    75
+   ],
+   [
+    -56,
+    75,
+    -56,
+    72
+   ],
+   [
+    -56,
+    70,
+    -56,
+    66
+   ]
+  ],
+  "whitecairn": [
+   [
+    -84,
+    -66,
+    -84,
+    -63
+   ],
+   [
+    -84,
+    -61,
+    -78,
+    -61
+   ],
+   [
+    -76,
+    -61,
+    -76,
+    -58
+   ],
+   [
+    -76,
+    -56,
+    -80,
+    -56
+   ],
+   [
+    -82,
+    -56,
+    -88,
+    -56
+   ]
+  ]
+ },
+ "altars": [
+  {
+   "altar": "Air",
+   "x": -26,
+   "z": 34,
+   "glow": "e8f4ff"
+  },
+  {
+   "altar": "Thought",
+   "x": -40,
+   "z": -102,
+   "glow": "ffa040"
+  },
+  {
+   "altar": "Water",
+   "x": -104,
+   "z": 76,
+   "glow": "40a0ff"
+  },
+  {
+   "altar": "Earth",
+   "x": 100,
+   "z": -66,
+   "glow": "a07a40"
+  },
+  {
+   "altar": "Fire",
+   "x": 143,
+   "z": -72,
+   "glow": "ff5020"
+  },
+  {
+   "altar": "Vital",
+   "x": -28,
+   "z": -64,
+   "glow": "7090ff"
+  },
+  {
+   "altar": "Havoc",
+   "x": -44,
+   "z": 100,
+   "glow": "ffd030"
+  },
+  {
+   "altar": "Grave",
+   "x": 98,
+   "z": -126,
+   "glow": "f0f0f0"
+  },
+  {
+   "altar": "Crimson",
+   "x": -128,
+   "z": -134,
+   "glow": "d01818"
+  }
+ ]
+}

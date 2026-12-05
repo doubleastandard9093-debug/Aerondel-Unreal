@@ -6,11 +6,12 @@ import aerondel_safe
 import build_starter_town
 import build_aerondel_regions
 import world_placements
+import place_activities
 import build_world_blockout
 
 
 def run():
-    for m in (aerondel_all, aerondel_safe, build_starter_town, build_aerondel_regions, world_placements, build_world_blockout):
+    for m in (aerondel_all, aerondel_safe, build_starter_town, build_aerondel_regions, world_placements, place_activities, build_world_blockout):
         importlib.reload(m)
     aerondel_all.run()                      # input assets, starter data, smooth shapes, StarterTown, high fidelity
     build_world_blockout.run(small=False)   # the whole web world + placements -> /Game/Gielinor/Maps/World

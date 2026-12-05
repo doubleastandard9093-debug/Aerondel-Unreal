@@ -110,6 +110,9 @@ void FAerondelPanels::Build(UWorld* W, FName Panel, AActor* Ctx, FGPanelModel& M
 					Act(M, FString::Printf(TEXT("Bury all %s (%d)"), *S.Item->DisplayName.ToString(), PS->Stats->CountBones(S.Item->Id)), [WPS, i] { if (WPS.IsValid() && WPS->Stats) WPS->Stats->BuryAll(i); });
 			}
 			M.Lines.Add(FString::Printf(TEXT("%d / %d slots"), Used, PS->Inventory->GetSlots().Num()));
+			if (PS->Stats)
+				Act(M, PS->Stats->bPickpocketClicks ? TEXT("Clicking townsfolk: PICKPOCKET (switch to Attack)") : TEXT("Clicking townsfolk: ATTACK (switch to Pickpocket)"),
+					[WPS] { if (WPS.IsValid() && WPS->Stats) WPS->Stats->bPickpocketClicks = !WPS->Stats->bPickpocketClicks; });
 		}
 		if (USailingFeature* Sea = Sub<USailingFeature>(W))
 		{

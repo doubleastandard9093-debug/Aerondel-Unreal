@@ -17,6 +17,8 @@
 #include "Skills/SkillsComponent.h"
 #include "Inventory/EquipmentComponent.h"
 #include "Interaction/GroundItem.h"
+#include "Activities/ActivityActors.h"
+#include "Player/AerondelCharacter.h"
 #include "AIController.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "NavigationSystem.h"
@@ -162,13 +164,41 @@ static void MobSteerOrPath(AAerondelMob* Mob, AAIController* C, const FVector& D
 }
 
 
+static UPlayerStatsComponent* LocalStats(const UWorld* W)
+{
+	const AAerondelPlayerState* PS = Cast<AAerondelPlayerState>(UGameplayStatics::GetPlayerState(W, 0));
+	return PS ? PS->Stats.Get() : nullptr;
+}
+
+/** Townsfolk (mob defs with a thieveTarget id) are pickpocketed on click while the "Pickpocket" click mode is on. */
+static bool PickpocketMode(const AAerondelMob* Mob, const UPlayerStatsComponent* Stats)
+{
+	return Mob && Mob->Definition && !Mob->Definition->ThieveTarget.IsNone() && Stats && Stats->bPickpocketClicks && !Mob->IsEngaged() && !Mob->IsDead();
+}
+
 FText AAerondelMob::GetInteractLabel() const
 {
-	return Definition ? FText::Format(NSLOCTEXT("Aerondel", "Attack", "Attack {0} (level {1})"), Definition->DisplayName, Definition->CombatLevel) : FText::GetEmpty();
+	if (!Definition) return FText::GetEmpty();
+	if (PickpocketMode(this, LocalStats(GetWorld())))
+		return FText::Format(NSLOCTEXT("Aerondel", "Pickpocket", "Pickpocket {0} (level {1})"), Definition->DisplayName, Definition->CombatLevel);
+	return FText::Format(NSLOCTEXT("Aerondel", "Attack", "Attack {0} (level {1})"), Definition->DisplayName, Definition->CombatLevel);
 }
 
 void AAerondelMob::Interact(AActor* InInstigator)
 {
+	const AAerondelPlayerState* PS = AAerondelPlayerState::FromActor(InInstigator);
+	if (PS && PickpocketMode(this, PS->Stats))
+	{
+		if (FVector::Dist2D(InInstigator->GetActorLocation(), GetActorLocation()) > 260.f)
+		{
+			// Mobs are clicked from range (ranged attacks), so walk up to pickpocket distance first.
+			if (AAerondelCharacter* Ch = Cast<AAerondelCharacter>(InInstigator)) Ch->MoveToWorld(GetActorLocation());
+			if (UAerondelEvents* Ev = UAerondelEvents::Get(this)) Ev->Message(NSLOCTEXT("Aerondel", "PickCloser", "Get closer, then pickpocket again."));
+			return;
+		}
+		AThieveTarget::Pickpocket(InInstigator, Definition->ThieveTarget, this);
+		return;
+	}
 	if (UPlayerCombatComponent* C = InInstigator ? InInstigator->FindComponentByClass<UPlayerCombatComponent>() : nullptr) C->SetTarget(this);
 }
 

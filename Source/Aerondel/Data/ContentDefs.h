@@ -184,6 +184,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Thieving") int32 FailDamage = 10;
 	/** Every entry rolls on its own (Chance 1 = always). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Thieving") TArray<FDropEntry> Loot;
+	/** A market stall: stolen from (not pickpocketed) and empty for CooldownSeconds afterwards. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Thieving") bool bStall = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Thieving") float CooldownSeconds = 0.f;
 	virtual FPrimaryAssetId GetPrimaryAssetId() const override { return FPrimaryAssetId(TEXT("ThieveTarget"), GetFName()); }
 };
 

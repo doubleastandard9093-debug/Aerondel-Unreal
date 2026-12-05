@@ -462,6 +462,11 @@ def run(small=False):
         importlib.reload(world_placements)
         n_nodes, n_mobs = world_placements.build(w, small=small)
 
+        task.frame("Activities (agility courses, rune altars)")
+        import place_activities
+        importlib.reload(place_activities)
+        place_activities.build()
+
         finalize_world(task)
     write_build_marker(small, n_nodes, n_mobs)
     unreal.log("[Aerondel] World blockout saved to " + MAP + (" -- SMALL TEST ONLY, not the whole world" if small else " (FULL world)"))

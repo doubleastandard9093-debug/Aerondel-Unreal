@@ -16,6 +16,7 @@ import aerondel_all
 import build_world_blockout as blockout
 import build_aerondel_regions
 import world_placements
+import place_activities
 import world_partition as wpart
 from build_starter_town import actors, levels, rebuild_built_index
 
@@ -67,6 +68,7 @@ def chunk_ids(n_regions, n_nodes, n_mobs, region_chunk=REGION_CHUNK, place_chunk
     ids.append("shores")
     for i in range(_nchunks(n_nodes + n_mobs, place_chunk)):
         ids.append("placements_%02d" % i)
+    ids.append("activities")
     ids.append("finalize")
     return ids
 
@@ -319,6 +321,16 @@ def _run_chunks(w, nodes, mobs, regions, ids, r_slices, p_slices, progress, task
         _mark(progress, cid, "done")
         done.add(cid)
         sl_nodes = sl_mobs = None  # drop references before GC (already collected in _breathe)
+
+    task.frame("activities")
+    if should_run("activities"):
+        _mark(progress, "activities", "in_progress")
+        with safe.chunk_scope("activities"):
+            importlib.reload(place_activities)
+            place_activities.build()
+        _breathe("chunk activities saved (agility obstacles, rune altars)")
+        _mark(progress, "activities", "done")
+        done.add("activities")
 
     task.frame("finalize")
     if should_run("finalize"):

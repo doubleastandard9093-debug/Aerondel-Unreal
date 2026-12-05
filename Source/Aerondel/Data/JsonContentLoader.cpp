@@ -356,39 +356,42 @@ int32 FJsonContentLoader::MergeInto(UGameDatabase* Db, const FString& Dir)
 	};
 
 	// ---------------- Mobs ----------------
+	auto ReadMobs = [&](const FObj& Monsters, const FObj& Loot)
+	{
+		if (!Monsters) return;
+		for (const auto& Pair : Monsters->Values)
+		{
+			const FObj O = Pair.Value->AsObject();
+			UMobDef* M = Upsert(Db, Db->Mobs, Id(FString(*Pair.Key)), bFill, Created);
+			if (!bFill) continue;
+			M->DisplayName = Txt(Str(O, TEXT("name")));
+			M->Title = Txt(Str(O, TEXT("title")));
+			M->CombatLevel = (int32)Num(O, TEXT("level"), 1);
+			M->Hitpoints = (int32)Num(O, TEXT("hp"), 50);
+			M->MaxHit = (int32)Num(O, TEXT("maxHit"), 5);
+			M->AttackLevel = (int32)Num(O, TEXT("att"), 1);
+			M->DefenceLevel = (int32)Num(O, TEXT("def"), 1);
+			M->AttackSeconds = 0.6f * (float)Num(O, TEXT("speed"), 4);
+			M->RespawnSeconds = (float)Num(O, TEXT("respawn"), 20000) / 1000.f;
+			M->Tint = ColorFromInt(Num(O, TEXT("color"), 0xFFFFFF));
+			M->bBoss = Bool(O, TEXT("boss"));
+			M->bRanged = Bool(O, TEXT("ranged"));
+			if (M->bRanged) M->AttackRange = 100.f * (float)Num(O, TEXT("range"), 5);
+			if (FObj P = Obj(O, TEXT("poison"))) { M->PoisonChance = (float)Num(P, TEXT("chance")); M->PoisonDamage = (int32)Num(P, TEXT("dmg")); }
+			if (Has(O, TEXT("shape"))) M->Shape = FName(*Str(O, TEXT("shape")));
+			const float Scale = (float)Num(O, TEXT("scale"), 1.0);
+			M->BodySize = FVector(60, 170, 60) * Scale;
+			M->bAggressive = Has(O, TEXT("aggressive")) ? Bool(O, TEXT("aggressive")) : (M->bBoss || M->CombatLevel >= 20);
+			// Townsfolk: also pickpocketable through this thieveTargets id (optional).
+			M->ThieveTarget = Has(O, TEXT("thieve")) ? Id(Str(O, TEXT("thieve"))) : FName();
+			M->Drops.Reset();
+			ReadDrops(Arr(Loot, *FString(*Pair.Key)), M->Drops);
+			if (M->Drops.Num() == 0) if (UItemDef* B = Db->FindItem(TEXT("bones"))) { FDropEntry E; E.Item = B; M->Drops.Add(E); }
+		}
+	};
 	if (FObj J = LoadFile(Dir, TEXT("mobs.json")))
 	{
-		const FObj Loot = Obj(J, TEXT("loot"));
-		if (FObj Monsters = Obj(J, TEXT("monsters")))
-		{
-			for (const auto& Pair : Monsters->Values)
-			{
-				const FObj O = Pair.Value->AsObject();
-				UMobDef* M = Upsert(Db, Db->Mobs, Id(FString(*Pair.Key)), bFill, Created);
-				if (!bFill) continue;
-				M->DisplayName = Txt(Str(O, TEXT("name")));
-				M->Title = Txt(Str(O, TEXT("title")));
-				M->CombatLevel = (int32)Num(O, TEXT("level"), 1);
-				M->Hitpoints = (int32)Num(O, TEXT("hp"), 50);
-				M->MaxHit = (int32)Num(O, TEXT("maxHit"), 5);
-				M->AttackLevel = (int32)Num(O, TEXT("att"), 1);
-				M->DefenceLevel = (int32)Num(O, TEXT("def"), 1);
-				M->AttackSeconds = 0.6f * (float)Num(O, TEXT("speed"), 4);
-				M->RespawnSeconds = (float)Num(O, TEXT("respawn"), 20000) / 1000.f;
-				M->Tint = ColorFromInt(Num(O, TEXT("color"), 0xFFFFFF));
-				M->bBoss = Bool(O, TEXT("boss"));
-				M->bRanged = Bool(O, TEXT("ranged"));
-				if (M->bRanged) M->AttackRange = 100.f * (float)Num(O, TEXT("range"), 5);
-				if (FObj P = Obj(O, TEXT("poison"))) { M->PoisonChance = (float)Num(P, TEXT("chance")); M->PoisonDamage = (int32)Num(P, TEXT("dmg")); }
-				if (Has(O, TEXT("shape"))) M->Shape = FName(*Str(O, TEXT("shape")));
-				const float Scale = (float)Num(O, TEXT("scale"), 1.0);
-				M->BodySize = FVector(60, 170, 60) * Scale;
-				M->bAggressive = M->bBoss || M->CombatLevel >= 20;
-				M->Drops.Reset();
-				ReadDrops(Arr(Loot, *FString(*Pair.Key)), M->Drops);
-				if (M->Drops.Num() == 0) if (UItemDef* B = Db->FindItem(TEXT("bones"))) { FDropEntry E; E.Item = B; M->Drops.Add(E); }
-			}
-		}
+		ReadMobs(Obj(J, TEXT("monsters")), Obj(J, TEXT("loot")));
 		if (Db->Bounties.Num() == 0)
 		{
 			if (const FArr* B = Arr(J, TEXT("bounties")))
@@ -840,6 +843,30 @@ int32 FJsonContentLoader::MergeInto(UGameDatabase* Db, const FString& Dir)
 	}
 
 	// ---------------- World (towns only; the level blockout is built by Content/Python/build_world_from_json.py) ----------------
+	// ---------------- Townsfolk mobs + stalls (Unreal-only; mobs.json / activities.json are regenerated from the web build) ----------------
+	if (FObj J = LoadFile(Dir, TEXT("townsfolk.json")))
+	{
+		ReadMobs(Obj(J, TEXT("monsters")), Obj(J, TEXT("loot")));
+		if (FObj Stalls = Obj(J, TEXT("stalls")))
+		{
+			for (const auto& Pair : Stalls->Values)
+			{
+				const FObj O = Pair.Value->AsObject();
+				UThieveTargetDef* D = Upsert(Db, Db->ThieveTargets, Id(FString(*Pair.Key)), bFill, Created);
+				if (!bFill) continue;
+				D->DisplayName = Txt(FString(*Pair.Key));
+				D->Level = (int32)Num(O, TEXT("level"), 1);
+				D->Xp = (float)Num(O, TEXT("xp"));
+				D->StunTicks = (int32)Num(O, TEXT("stun"), 5);
+				D->FailDamage = (int32)Num(O, TEXT("dmg"), 10);
+				D->bStall = true;
+				D->CooldownSeconds = (float)Num(O, TEXT("cooldown"), 30);
+				D->Loot.Reset();
+				ReadDrops(Arr(O, TEXT("loot")), D->Loot);
+			}
+		}
+	}
+
 	if (FObj J = LoadFile(Dir, TEXT("world.json")))
 	{
 		if (FObj Towns = Obj(J, TEXT("towns")); Towns && Db->Towns.Num() == 0)
