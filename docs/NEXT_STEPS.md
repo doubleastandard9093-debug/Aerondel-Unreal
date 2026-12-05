@@ -9,7 +9,8 @@ bounties, drops, gathering/cooking via rules, activity actors and data-driven qu
       from `world.json` (buildings, guilds + stations + bank chests, paths, water, landmarks, cave, and an `AQuestPlaceVolume` per quest place).
       Set it as the default map, then add resource nodes, NPCs and mobs (positions aren't in world.json yet).
 - [x] Activity actors are placed by **Aerondel > Place activities (Agility, Thieving, Altars) - current map** (also part of builds 0, 0L, 4 and 4s):
-      the 17 Agility obstacles (4 courses), the 9 rune altars, from `Content/Data/activity_placements.json` (positions mirror Lite). Rerun-safe.
+      the 17 Agility obstacles (4 courses), the 9 rune altars, 19 townsfolk (attackable + pickpocketable) and 5 market stalls, from
+      `Content/Data/activity_placements.json` and `townsfolk.json` (positions mirror Lite; stalls are Unreal-only). Rerun-safe.
       Still hand-placed: `APrayerAltar`, `AShopCounter` (shop id) and `AQuestPlaceVolume` (PlaceId matching quests.json `place`).
 - [ ] Bind `AShopCounter::OnShopOpened` to a shop widget calling `Buy`/`Sell`; implement `AAgilityObstacleActor::OnCrossed` for the crossing animation.
 - [ ] Starter mobs placed before the port still use the old HP scale; re-import or multiply their HP by 10.

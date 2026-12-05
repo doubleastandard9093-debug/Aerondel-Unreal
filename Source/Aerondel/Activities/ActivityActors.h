@@ -32,6 +32,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Thieving") FName TargetId;
 	virtual FText GetInteractLabel() const override;
 	virtual void Interact(AActor* InInstigator) override;
+	/** The shared pickpocket / steal roll (level check, stun + damage on fail, loot, XP). Used by stalls and by townsfolk mobs.
+	 *  True when the player got the loot. Source is who gets blamed for the fail damage / fine. */
+	static bool Pickpocket(AActor* InInstigator, FName InTargetId, AActor* Source);
+private:
+	/** World time (s) when a stall is stocked again; 0 for NPC targets. */
+	double ReadyAt = 0.0;
 };
 
 /** Rune altar: crafts every essence in the backpack at once. */

@@ -16,6 +16,7 @@
 #include "Combat/HealthComponent.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/Pawn.h"
+#include "Engine/World.h"
 
 #define LOCTEXT_NAMESPACE "AerondelActivities"
 
@@ -77,25 +78,47 @@ void AAgilityObstacleActor::Interact(AActor* InInstigator)
 FText AThieveTarget::GetInteractLabel() const
 {
 	const UThieveTargetDef* T = ActDb() ? ActDb()->FindThieveTarget(TargetId) : nullptr;
+	if (T && T->bStall)
+	{
+		const UWorld* W = GetWorld();
+		if (W && W->GetTimeSeconds() < ReadyAt) return FText::Format(LOCTEXT("StallEmpty", "{0} (picked clean)"), T->DisplayName);
+		return FText::Format(LOCTEXT("Steal", "Steal-from {0}"), T->DisplayName);
+	}
 	return FText::Format(LOCTEXT("Pick", "Pickpocket {0}"), T ? T->DisplayName : DisplayName);
 }
 
 void AThieveTarget::Interact(AActor* InInstigator)
 {
-	AAerondelPlayerState* S = PS(InInstigator);
 	const UThieveTargetDef* T = ActDb() ? ActDb()->FindThieveTarget(TargetId) : nullptr;
-	if (!S || !T || !S->Stats) return;
-	if (ActStunned(S)) { Msg(LOCTEXT("Stunned", "You're stunned!")); return; }
+	if (!T) return;
+	UWorld* W = GetWorld();
+	if (T->bStall && W && W->GetTimeSeconds() < ReadyAt)
+	{
+		Msg(FText::Format(LOCTEXT("StallWait", "The {0} has been picked clean. Come back in a little while."), T->DisplayName));
+		return;
+	}
+	if (Pickpocket(InInstigator, TargetId, this) && T->bStall && W) ReadyAt = W->GetTimeSeconds() + T->CooldownSeconds;
+}
+
+bool AThieveTarget::Pickpocket(AActor* InInstigator, FName InTargetId, AActor* Source)
+{
+	AAerondelPlayerState* S = PS(InInstigator);
+	const UThieveTargetDef* T = ActDb() ? ActDb()->FindThieveTarget(InTargetId) : nullptr;
+	if (!S || !T || !S->Stats || !S->Skills || !S->Inventory) return false;
+	UAerondelEvents* Ev = UAerondelEvents::Get(InInstigator);
+	auto Say = [Ev](const FText& M) { if (Ev) Ev->Message(M); };
+	if (ActStunned(S)) { Say(LOCTEXT("Stunned", "You're stunned!")); return false; }
 	const int32 L = S->Skills->GetLevelById(TEXT("thieving"));
-	if (L < T->Level) { Msg(FText::Format(LOCTEXT("ThLvl", "You need a Thieving level of {0} to pickpocket that."), T->Level)); return; }
+	if (L < T->Level) { Say(FText::Format(LOCTEXT("ThLvl", "You need a Thieving level of {0} to {1}."), T->Level, T->bStall ? LOCTEXT("ThLvlStall", "steal from that") : LOCTEXT("ThLvlNpc", "pickpocket that"))); return false; }
 	const float LootBonus = UAerondelRules::Perk(S, TEXT("thieving"), TEXT("lootChance"));
 	if (FMath::FRand() >= UAerondelRules::ThieveChance(L, T->Level, LootBonus * 0.2f))
 	{
-		Msg(FText::Format(LOCTEXT("Caught", "You fail to pick the {0}'s pocket. You've been stunned!"), T->DisplayName));
+		Say(T->bStall ? FText::Format(LOCTEXT("StallCaught", "You're spotted stealing from the {0}! You've been stunned!"), T->DisplayName)
+		              : FText::Format(LOCTEXT("Caught", "You fail to pick the {0}'s pocket. You've been stunned!"), T->DisplayName));
 		S->Stats->StunUntil = S->Stats->GameTick + T->StunTicks;
-		S->Stats->ApplyPlayerDamage(FMath::Max(1, FMath::FloorToInt(T->FailDamage * (0.5f + FMath::FRand() * 0.5f))), this);
-		if (UVenturesFeature* V = UVenturesFeature::Get(this)) V->FineOnFail(this, T->DisplayName.ToString());
-		return;
+		S->Stats->ApplyPlayerDamage(FMath::Max(1, FMath::FloorToInt(T->FailDamage * (0.5f + FMath::FRand() * 0.5f))), Source);
+		if (UVenturesFeature* V = UVenturesFeature::Get(InInstigator)) V->FineOnFail(Source, T->DisplayName.ToString());
+		return false;
 	}
 	for (const FDropEntry& D : T->Loot)
 	{
@@ -106,8 +129,10 @@ void AThieveTarget::Interact(AActor* InInstigator)
 		if (Got == ActCoins() && FMath::FRand() < LootBonus) Qty *= 2;
 		S->Inventory->Add(Got, Qty);
 	}
-	Msg(FText::Format(LOCTEXT("Picked", "You pick the {0}'s pocket."), T->DisplayName));
+	Say(T->bStall ? FText::Format(LOCTEXT("Stole", "You steal from the {0}."), T->DisplayName)
+	              : FText::Format(LOCTEXT("Picked", "You pick the {0}'s pocket."), T->DisplayName));
 	ActGiveXp(S, TEXT("thieving"), T->Xp * (1.f + UAerondelRules::Perk(S, TEXT("thieving"), TEXT("thieveXp"))));
+	return true;
 }
 
 // ------------------------------------------------------------------ glyphcraft

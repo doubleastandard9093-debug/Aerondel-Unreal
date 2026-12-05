@@ -6,7 +6,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = os.path.join(ROOT, "Content", "Python")
 CONTENT = os.path.join(ROOT, "Content")
 sys.path.insert(0, PY)
-R = lambda p: open(os.path.join(ROOT, p), encoding="utf-8").read()
+def R(p):
+    with open(os.path.join(ROOT, p), encoding="utf-8") as f: return f.read()
 
 
 # ---------------------------------------------------------------- tiny fake editor
@@ -79,7 +80,8 @@ class Plan(unittest.TestCase):
         import place_activities as pa
         cls.pa = pa
         cls.P, cls.A = pa.load(CONTENT)
-        cls.plan = pa.plan_all(cls.P, cls.A)
+        cls.TF = pa.load_townsfolk(CONTENT)
+        cls.plan = pa.plan_all(cls.P, cls.A, cls.TF)
 
     def test_counts(self):
         self.assertEqual(len(self.plan["agility"]), 17)
@@ -107,6 +109,79 @@ class Plan(unittest.TestCase):
         for a in self.plan["altars"]: self.assertLess(max(abs(a["x"]), abs(a["z"])), half)
 
 
+class Townsfolk(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.modules.pop("unreal", None)
+        import place_activities as pa
+        cls.pa = pa
+        cls.P, cls.A = pa.load(CONTENT)
+        cls.TF = pa.load_townsfolk(CONTENT)
+        cls.plan = pa.plan_all(cls.P, cls.A, cls.TF)
+        cls.items = json.load(open(os.path.join(CONTENT, "Data", "items.json")))["items"]
+        cls.mobs = json.load(open(os.path.join(CONTENT, "Data", "mobs.json")))
+
+    def test_every_thieve_target_has_a_placed_attackable_townsperson(self):
+        covered = {self.TF["monsters"][next(n for n in self.TF["monsters"] if self.pa.re.sub(r"[^a-z0-9]+", "_", n.lower()).strip("_") == t["def"])]["thieve"] for t in self.plan["townsfolk"]}
+        self.assertEqual(covered, set(self.A["thieveTargets"]))
+        self.assertEqual(len(self.plan["townsfolk"]), 19)
+
+    def test_new_mob_names_do_not_collide_with_exported_mobs(self):
+        for n in self.TF["monsters"]:
+            self.assertNotIn(n, self.mobs["monsters"], "mobs.json is regenerated from Lite; keep townsfolk separate")
+
+    def test_combat_stats_scale_with_thieving_level(self):
+        order = ["Man", "Woman", "Farmer", "Sailor", "Warrior", "Guard", "Knight", "Paladin", "Hero"]
+        lv = {n: self.TF["monsters"][next(k for k, v in self.TF["monsters"].items() if v["thieve"] == n)] for n in order}
+        self.assertLessEqual(lv["Man"]["level"], 3); self.assertLessEqual(lv["Farmer"]["level"], 5)
+        levels = [lv[n]["level"] for n in order]
+        self.assertEqual(levels, sorted(levels))
+        for m in self.TF["monsters"].values():
+            self.assertIs(m["aggressive"], False, "townsfolk must never aggro")
+            self.assertGreater(m["respawn"], 0)
+            self.assertLessEqual(m["hp"], 700)
+
+    def test_bones_drop_and_items_exist(self):
+        for n in self.TF["monsters"]:
+            names = [e["item"] for e in self.TF["loot"][n]]
+            self.assertTrue(any("ones" in x for x in names), n + " should drop bones")
+            for x in names: self.assertTrue(x == "Coins" or x in self.items, x)
+        for n, st in self.TF["stalls"].items():
+            for e in st["loot"]: self.assertTrue(e["item"] == "Coins" or e["item"] in self.items, e["item"])
+
+    def test_stalls(self):
+        self.assertEqual(len(self.plan["stalls"]), 5)
+        self.assertLessEqual(len(self.TF["stalls"]), 6)
+        for n, st in self.TF["stalls"].items():
+            self.assertGreater(st["cooldown"], 0); self.assertGreater(st["xp"], 0)
+            self.assertNotIn(n, self.A["thieveTargets"])
+        lv = sorted(st["level"] for st in self.TF["stalls"].values())
+        self.assertEqual(lv[0], 2)   # a starter stall exists
+        ids = [s["id"] for s in self.plan["stalls"]]
+        self.assertEqual(len(ids), len(set(s["label"] for s in self.plan["stalls"])))
+
+    def test_stalls_not_inside_buildings(self):
+        w = json.load(open(os.path.join(CONTENT, "Data", "world.json")))
+        for s in self.plan["stalls"]:
+            for b in w["buildings"]:
+                self.assertFalse(abs(s["x"] - b[0]) < b[2] / 2 + 1.0 and abs(s["z"] - b[1]) < b[3] / 2 + 1.0, (s["label"], b[6]))
+
+    def test_cpp_wiring(self):
+        defs = R("Source/Aerondel/Data/ContentDefs.h"); mob = R("Source/Aerondel/Data/MobDef.h")
+        self.assertIn("bStall", defs); self.assertIn("CooldownSeconds", defs); self.assertIn("FName ThieveTarget", mob)
+        ld = R("Source/Aerondel/Data/JsonContentLoader.cpp")
+        self.assertIn('LoadFile(Dir, TEXT("townsfolk.json"))', ld)
+        self.assertIn('TEXT("aggressive")', ld); self.assertIn('TEXT("thieve")', ld); self.assertIn("bStall = true", ld)
+        act = R("Source/Aerondel/Activities/ActivityActors.cpp")
+        self.assertIn("AThieveTarget::Pickpocket", act); self.assertIn("ReadyAt", act)
+        m = R("Source/Aerondel/Combat/AerondelMob.cpp")
+        self.assertIn("AThieveTarget::Pickpocket(InInstigator, Definition->ThieveTarget", m)
+        self.assertIn("bPickpocketClicks", R("Source/Aerondel/Core/PlayerStatsComponent.h"))
+        self.assertIn("bPickpocketClicks", R("Source/Aerondel/UI/AerondelPanels.cpp"))
+        sv = R("Source/Aerondel/Save/AerondelSaveSubsystem.cpp") + R("Source/Aerondel/Save/AerondelSaveGame.h")
+        self.assertNotIn("bPickpocketClicks", sv, "click mode is runtime-only so old saves are untouched")
+
+
 class FakeRun(unittest.TestCase):
     def _run_twice(self):
         world = []
@@ -120,6 +195,13 @@ class FakeRun(unittest.TestCase):
         self.assertEqual(c1, c2)
         self.assertEqual(n1, n2, "second run must not spawn new actors")
         self.assertEqual(c1["agility"], 17); self.assertEqual(c1["altars"], 9)
+        self.assertEqual(c1["stalls"], 5); self.assertEqual(c1["townsfolk"], 19)
+        st = [a for a in world if a.cls.__name__ == "ThieveTarget"]
+        mobs = [a for a in world if a.cls.__name__ == "AerondelMob"]
+        self.assertEqual(len(st), 5); self.assertEqual(len(mobs), 19)
+        self.assertEqual({a.props["target_id"] for a in st}, {"produce_stall", "meat_stall", "fish_stall", "wool_and_hide_stall", "gem_stall"})
+        self.assertTrue(all(a.folder == "Activities/Thieving" for a in st))
+        self.assertTrue(all(a.folder == "Mobs/Townsfolk" for a in mobs))
         ag = [a for a in world if a.cls.__name__ == "AgilityObstacleActor"]
         al = [a for a in world if a.cls.__name__ == "RuneAltar"]
         self.assertEqual(len(ag), 17); self.assertEqual(len(al), 9)
@@ -127,7 +209,7 @@ class FakeRun(unittest.TestCase):
         self.assertEqual(sorted(a.props["altar_id"] for a in al), sorted(["air", "thought", "water", "earth", "fire", "vital", "havoc", "grave", "crimson"]))
         for a in ag: self.assertTrue(a.folder.startswith("Activities/Agility") and a.props["end"].x > 0)
         for a in al: self.assertEqual(a.folder, "Activities/Altars")
-        for a in world: self.assertTrue(any(t.startswith("AerondelBuilt:Activities/") for t in a.tags))
+        for a in world: self.assertTrue(any(t.startswith(("AerondelBuilt:Activities/", "AerondelBuilt:Mobs/Townsfolk/")) for t in a.tags))
         keys = [t for a in world for t in a.tags if t.startswith("AerondelBuilt:")]
         self.assertEqual(len(keys), len(set(keys)), "builder keys must be unique so cleanup never merges different actors")
 
@@ -144,6 +226,7 @@ class Wiring(unittest.TestCase):
         lap = R("Content/Python/aerondel_laptop.py")
         self.assertIn("place_activities.build()", lap)
         self.assertIn('ids.append("activities")', lap)
+        self.assertIn('"Mobs"', R("Content/Python/build_starter_town.py"))
         self.assertIn("place_activities", R("Content/Python/aerondel_full_world.py"))
 
     def test_menu_entry(self):

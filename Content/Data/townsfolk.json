@@ -1,0 +1,658 @@
+{
+ "_note": "Unreal-only townsfolk (attackable AND pickpocketable via thieve) and market stalls. mobs.json/activities.json are regenerated from Lite, so these live here. Loaded by JsonContentLoader; placed by Content/Python/place_activities.py. Positions mirror Lite's townsfolk (js/world.js); stalls are Unreal-only.",
+ "monsters": {
+  "Man": {
+   "name": "Man",
+   "level": 2,
+   "hp": 40,
+   "maxHit": 3,
+   "att": 1,
+   "def": 1,
+   "speed": 4,
+   "color": 6969914,
+   "scale": 1.0,
+   "skin": 13146740,
+   "respawn": 30000,
+   "aggressive": false,
+   "thieve": "Man"
+  },
+  "Woman": {
+   "name": "Woman",
+   "level": 2,
+   "hp": 40,
+   "maxHit": 3,
+   "att": 1,
+   "def": 1,
+   "speed": 4,
+   "color": 8010330,
+   "scale": 1.0,
+   "skin": 14198920,
+   "respawn": 30000,
+   "aggressive": false,
+   "thieve": "Woman"
+  },
+  "Farmer": {
+   "name": "Farmer",
+   "level": 3,
+   "hp": 50,
+   "maxHit": 4,
+   "att": 2,
+   "def": 2,
+   "speed": 4,
+   "color": 6982202,
+   "scale": 1.0,
+   "skin": 13146740,
+   "respawn": 30000,
+   "aggressive": false,
+   "thieve": "Farmer"
+  },
+  "Sailor": {
+   "name": "Sailor",
+   "level": 12,
+   "hp": 110,
+   "maxHit": 12,
+   "att": 8,
+   "def": 6,
+   "speed": 4,
+   "color": 2771578,
+   "scale": 1.0,
+   "skin": 13146740,
+   "respawn": 40000,
+   "aggressive": false,
+   "thieve": "Sailor"
+  },
+  "Warrior": {
+   "name": "Warrior",
+   "level": 18,
+   "hp": 180,
+   "maxHit": 18,
+   "att": 14,
+   "def": 12,
+   "speed": 4,
+   "color": 9058858,
+   "scale": 1.05,
+   "skin": 13146740,
+   "respawn": 45000,
+   "aggressive": false,
+   "thieve": "Warrior"
+  },
+  "Highcrest Guard": {
+   "name": "Highcrest Guard",
+   "level": 21,
+   "hp": 220,
+   "maxHit": 22,
+   "att": 18,
+   "def": 18,
+   "speed": 4,
+   "color": 9079450,
+   "scale": 1.1,
+   "skin": 13146740,
+   "respawn": 50000,
+   "aggressive": false,
+   "thieve": "Guard"
+  },
+  "Lantern Knight": {
+   "name": "Lantern Knight",
+   "level": 38,
+   "hp": 380,
+   "maxHit": 34,
+   "att": 32,
+   "def": 32,
+   "speed": 4,
+   "color": 14737640,
+   "scale": 1.1,
+   "skin": 13146740,
+   "respawn": 60000,
+   "aggressive": false,
+   "thieve": "Knight"
+  },
+  "Paladin": {
+   "name": "Paladin",
+   "level": 52,
+   "hp": 520,
+   "maxHit": 44,
+   "att": 45,
+   "def": 45,
+   "speed": 4,
+   "color": 14205040,
+   "scale": 1.1,
+   "skin": 13146740,
+   "respawn": 70000,
+   "aggressive": false,
+   "thieve": "Paladin"
+  },
+  "Hero": {
+   "name": "Hero",
+   "level": 65,
+   "hp": 650,
+   "maxHit": 52,
+   "att": 55,
+   "def": 55,
+   "speed": 4,
+   "color": 9050650,
+   "scale": 1.15,
+   "skin": 13146740,
+   "respawn": 90000,
+   "aggressive": false,
+   "thieve": "Hero"
+  }
+ },
+ "loot": {
+  "Man": [
+   {
+    "item": "Bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.8,
+    "qty": [
+     3,
+     12
+    ]
+   }
+  ],
+  "Woman": [
+   {
+    "item": "Bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.8,
+    "qty": [
+     3,
+     12
+    ]
+   }
+  ],
+  "Farmer": [
+   {
+    "item": "Bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.8,
+    "qty": [
+     5,
+     18
+    ]
+   },
+   {
+    "item": "Raw beef",
+    "chance": 0.15
+   },
+   {
+    "item": "Cowhide",
+    "chance": 0.15
+   }
+  ],
+  "Sailor": [
+   {
+    "item": "Bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.8,
+    "qty": [
+     8,
+     28
+    ]
+   },
+   {
+    "item": "Raw shrimp",
+    "chance": 0.25,
+    "qty": [
+     1,
+     2
+    ]
+   }
+  ],
+  "Warrior": [
+   {
+    "item": "Bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.8,
+    "qty": [
+     12,
+     40
+    ]
+   },
+   {
+    "item": "Iron ore",
+    "chance": 0.2
+   }
+  ],
+  "Highcrest Guard": [
+   {
+    "item": "Bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.7,
+    "qty": [
+     10,
+     40
+    ]
+   },
+   {
+    "item": "Iron arrows",
+    "chance": 0.15,
+    "qty": [
+     5,
+     15
+    ]
+   }
+  ],
+  "Lantern Knight": [
+   {
+    "item": "Bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.8,
+    "qty": [
+     30,
+     90
+    ]
+   },
+   {
+    "item": "Iron bar",
+    "chance": 0.2
+   }
+  ],
+  "Paladin": [
+   {
+    "item": "Big bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.8,
+    "qty": [
+     60,
+     160
+    ]
+   },
+   {
+    "item": "Steel bar",
+    "chance": 0.15
+   }
+  ],
+  "Hero": [
+   {
+    "item": "Big bones",
+    "chance": 1
+   },
+   {
+    "item": "Coins",
+    "chance": 0.9,
+    "qty": [
+     100,
+     260
+    ]
+   },
+   {
+    "item": "Steel bar",
+    "chance": 0.2
+   }
+  ]
+ },
+ "stalls": {
+  "Produce stall": {
+   "level": 2,
+   "xp": 10,
+   "stun": 4,
+   "dmg": 10,
+   "cooldown": 20,
+   "loot": [
+    {
+     "item": "Cabbage",
+     "chance": 1,
+     "qty": [
+      1,
+      1
+     ]
+    },
+    {
+     "item": "Potato",
+     "chance": 0.5,
+     "qty": [
+      1,
+      2
+     ]
+    },
+    {
+     "item": "Tomato",
+     "chance": 0.5,
+     "qty": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "Meat stall": {
+   "level": 8,
+   "xp": 18,
+   "stun": 4,
+   "dmg": 10,
+   "cooldown": 25,
+   "loot": [
+    {
+     "item": "Raw beef",
+     "chance": 1,
+     "qty": [
+      1,
+      1
+     ]
+    },
+    {
+     "item": "Cooked meat",
+     "chance": 0.4,
+     "qty": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "Fish stall": {
+   "level": 18,
+   "xp": 30,
+   "stun": 5,
+   "dmg": 20,
+   "cooldown": 30,
+   "loot": [
+    {
+     "item": "Raw shrimp",
+     "chance": 1,
+     "qty": [
+      1,
+      2
+     ]
+    },
+    {
+     "item": "Cooked shrimp",
+     "chance": 0.4,
+     "qty": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "Wool and hide stall": {
+   "level": 28,
+   "xp": 44,
+   "stun": 5,
+   "dmg": 20,
+   "cooldown": 35,
+   "loot": [
+    {
+     "item": "Wool",
+     "chance": 1,
+     "qty": [
+      1,
+      2
+     ]
+    },
+    {
+     "item": "Cowhide",
+     "chance": 0.5,
+     "qty": [
+      1,
+      1
+     ]
+    },
+    {
+     "item": "Feather",
+     "chance": 0.6,
+     "qty": [
+      5,
+      10
+     ]
+    }
+   ]
+  },
+  "Gem stall": {
+   "level": 46,
+   "xp": 120,
+   "stun": 6,
+   "dmg": 30,
+   "cooldown": 90,
+   "loot": [
+    {
+     "item": "Coins",
+     "chance": 1,
+     "qty": [
+      20,
+      60
+     ]
+    },
+    {
+     "item": "Uncut sapphire",
+     "chance": 0.6,
+     "qty": [
+      1,
+      1
+     ]
+    },
+    {
+     "item": "Uncut emerald",
+     "chance": 0.25,
+     "qty": [
+      1,
+      1
+     ]
+    },
+    {
+     "item": "Uncut ruby",
+     "chance": 0.1,
+     "qty": [
+      1,
+      1
+     ]
+    }
+   ]
+  }
+ },
+ "placements": [
+  {
+   "def": "man",
+   "type": "Man",
+   "x": -2.6,
+   "z": 3.8,
+   "roam": 3,
+   "town": "Larkhaven"
+  },
+  {
+   "def": "woman",
+   "type": "Woman",
+   "x": 2.8,
+   "z": -3.6,
+   "roam": 3,
+   "town": "Larkhaven"
+  },
+  {
+   "def": "sailor",
+   "type": "Sailor",
+   "x": -78.0,
+   "z": 71.0,
+   "roam": 3,
+   "town": "Saltreach"
+  },
+  {
+   "def": "sailor",
+   "type": "Sailor",
+   "x": -84.0,
+   "z": 73.0,
+   "roam": 3,
+   "town": "Saltreach"
+  },
+  {
+   "def": "man",
+   "type": "Man",
+   "x": -76.0,
+   "z": 62.0,
+   "roam": 3,
+   "town": "Saltreach"
+  },
+  {
+   "def": "woman",
+   "type": "Woman",
+   "x": -85.0,
+   "z": 61.0,
+   "roam": 3,
+   "town": "Saltreach"
+  },
+  {
+   "def": "highcrest_guard",
+   "type": "Highcrest Guard",
+   "x": 116.0,
+   "z": -49.5,
+   "roam": 3,
+   "town": "Highcrest"
+  },
+  {
+   "def": "highcrest_guard",
+   "type": "Highcrest Guard",
+   "x": 124.0,
+   "z": -49.5,
+   "roam": 3,
+   "town": "Highcrest"
+  },
+  {
+   "def": "warrior",
+   "type": "Warrior",
+   "x": 114.0,
+   "z": -37.0,
+   "roam": 3,
+   "town": "Highcrest"
+  },
+  {
+   "def": "man",
+   "type": "Man",
+   "x": 122.5,
+   "z": -36.0,
+   "roam": 3,
+   "town": "Highcrest"
+  },
+  {
+   "def": "woman",
+   "type": "Woman",
+   "x": 117.0,
+   "z": -30.0,
+   "roam": 3,
+   "town": "Highcrest"
+  },
+  {
+   "def": "lantern_knight",
+   "type": "Lantern Knight",
+   "x": -64.0,
+   "z": -89.5,
+   "roam": 3,
+   "town": "Whitecairn"
+  },
+  {
+   "def": "lantern_knight",
+   "type": "Lantern Knight",
+   "x": -56.0,
+   "z": -89.5,
+   "roam": 3,
+   "town": "Whitecairn"
+  },
+  {
+   "def": "paladin",
+   "type": "Paladin",
+   "x": -52.5,
+   "z": -89.0,
+   "roam": 3,
+   "town": "Whitecairn"
+  },
+  {
+   "def": "hero",
+   "type": "Hero",
+   "x": -68.0,
+   "z": -89.0,
+   "roam": 3,
+   "town": "Whitecairn"
+  },
+  {
+   "def": "man",
+   "type": "Man",
+   "x": -63.0,
+   "z": -76.0,
+   "roam": 3,
+   "town": "Whitecairn"
+  },
+  {
+   "def": "woman",
+   "type": "Woman",
+   "x": -56.5,
+   "z": -70.0,
+   "roam": 3,
+   "town": "Whitecairn"
+  },
+  {
+   "def": "farmer",
+   "type": "Farmer",
+   "x": -9.3,
+   "z": -16.0,
+   "roam": 3,
+   "town": "Larkhaven"
+  },
+  {
+   "def": "farmer",
+   "type": "Farmer",
+   "x": 54.5,
+   "z": -33.0,
+   "roam": 3,
+   "town": "Emberfold"
+  }
+ ],
+ "stallPlacements": [
+  {
+   "stall": "Produce stall",
+   "x": 5.5,
+   "z": 4.5,
+   "town": "Larkhaven",
+   "yaw": 0
+  },
+  {
+   "stall": "Meat stall",
+   "x": -6.0,
+   "z": -4.5,
+   "town": "Larkhaven",
+   "yaw": 180
+  },
+  {
+   "stall": "Fish stall",
+   "x": -76.0,
+   "z": 66.0,
+   "town": "Saltreach",
+   "yaw": 0
+  },
+  {
+   "stall": "Gem stall",
+   "x": 125.0,
+   "z": -33.0,
+   "town": "Highcrest",
+   "yaw": 90
+  },
+  {
+   "stall": "Wool and hide stall",
+   "x": -66.5,
+   "z": -74.0,
+   "town": "Whitecairn",
+   "yaw": 0
+  }
+ ]
+}
