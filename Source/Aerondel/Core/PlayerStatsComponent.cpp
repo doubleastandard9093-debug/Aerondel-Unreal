@@ -356,7 +356,14 @@ bool UPlayerStatsComponent::BuryOneOfKind()
 void UPlayerStatsComponent::BuryTick()
 {
 	const AAerondelPlayerState* S = PS();
-	const bool bStop = !S || (S->Health && S->Health->IsDead()) || CountBones(BuryItemId) <= 0 || !BuryOneOfKind() || CountBones(BuryItemId) <= 0;
+	// Bury all gives way to anything else the player starts: walking off, or picking a fight.
+	bool bBusy = false;
+	if (const APawn* Pawn = S ? S->GetPawn() : nullptr)
+	{
+		bBusy = Pawn->GetVelocity().SizeSquared2D() > 400.f; // > 20 cm/s
+		if (const UPlayerCombatComponent* C = Pawn->FindComponentByClass<UPlayerCombatComponent>()) bBusy |= C->GetTarget() != nullptr;
+	}
+	const bool bStop = !S || bBusy || (S->Health && S->Health->IsDead()) || CountBones(BuryItemId) <= 0 || !BuryOneOfKind() || CountBones(BuryItemId) <= 0;
 	if (bStop && GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(BuryTimer); BuryItemId = NAME_None; }
 }
 
