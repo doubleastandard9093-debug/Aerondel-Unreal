@@ -103,8 +103,11 @@ void FAerondelPanels::Build(UWorld* W, FName Panel, AActor* Ctx, FGPanelModel& M
 				if (S.IsEmpty()) continue;
 				++Used;
 				M.Lines.Add(FString::Printf(TEXT("%s x%d"), *S.Item->DisplayName.ToString(), S.Count));
-				const TCHAR* Verb = bBank ? TEXT("Deposit") : TEXT("Use");
+				const bool bBones = !bBank && S.Item->PrayerXp > 0.f;
+				const TCHAR* Verb = bBank ? TEXT("Deposit") : (bBones ? TEXT("Bury") : TEXT("Use"));
 				Act(M, FString::Printf(TEXT("%s %s"), Verb, *S.Item->DisplayName.ToString()), [WPS, i] { if (WPS.IsValid() && WPS->Stats) WPS->Stats->UseInventorySlot(i); });
+				if (bBones && PS->Stats && PS->Stats->CountBones(S.Item->Id) > 1)
+					Act(M, FString::Printf(TEXT("Bury all %s (%d)"), *S.Item->DisplayName.ToString(), PS->Stats->CountBones(S.Item->Id)), [WPS, i] { if (WPS.IsValid() && WPS->Stats) WPS->Stats->BuryAll(i); });
 			}
 			M.Lines.Add(FString::Printf(TEXT("%d / %d slots"), Used, PS->Inventory->GetSlots().Num()));
 		}
