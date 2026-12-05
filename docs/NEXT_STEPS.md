@@ -8,8 +8,9 @@ bounties, drops, gathering/cooking via rules, activity actors and data-driven qu
 - [ ] Run **Aerondel → 4. Build World Blockout** (Content/Python/build_world_blockout.py) to greybox the whole web world into `/Game/Gielinor/Maps/World`
       from `world.json` (buildings, guilds + stations + bank chests, paths, water, landmarks, cave, and an `AQuestPlaceVolume` per quest place).
       Set it as the default map, then add resource nodes, NPCs and mobs (positions aren't in world.json yet).
-- [ ] Place the remaining activity actors in the map: `AAgilityObstacleActor` (set CourseId + Index; drag the End widget), `AThieveTarget` (TargetId),
-      `ARuneAltar` (AltarId), `APrayerAltar`, `AShopCounter` (shop id) and `AQuestPlaceVolume` (PlaceId matching quests.json `place`).
+- [x] Activity actors are placed by **Aerondel > Place activities (Agility, Thieving, Altars) - current map** (also part of builds 0, 0L, 4 and 4s):
+      the 17 Agility obstacles (4 courses), the 9 rune altars, from `Content/Data/activity_placements.json` (positions mirror Lite). Rerun-safe.
+      Still hand-placed: `APrayerAltar`, `AShopCounter` (shop id) and `AQuestPlaceVolume` (PlaceId matching quests.json `place`).
 - [ ] Bind `AShopCounter::OnShopOpened` to a shop widget calling `Buy`/`Sell`; implement `AAgilityObstacleActor::OnCrossed` for the crossing animation.
 - [ ] Starter mobs placed before the port still use the old HP scale; re-import or multiply their HP by 10.
 - [ ] 22 web quests are flagged `bNeedsStepAuthoring`; author their steps in the Quest DataAssets.
