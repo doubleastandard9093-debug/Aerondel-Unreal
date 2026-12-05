@@ -64,7 +64,7 @@ void UPlayerStatsComponent::BeginPlay()
 
 void UPlayerStatsComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (UWorld* W = GetWorld()) W->GetTimerManager().ClearTimer(TickTimer);
+	if (UWorld* W = GetWorld()) { W->GetTimerManager().ClearTimer(TickTimer); W->GetTimerManager().ClearTimer(BuryTimer); }
 	Super::EndPlay(Reason);
 }
 
@@ -305,14 +305,59 @@ bool UPlayerStatsComponent::UseInventorySlot(int32 InventorySlot)
 bool UPlayerStatsComponent::BuryBones(int32 InventorySlot)
 {
 	AAerondelPlayerState* S = PS();
-	UItemDef* Item = S ? S->Inventory->GetSlot(InventorySlot).Item.Get() : nullptr;
+	UItemDef* Item = S && S->Inventory && S->Skills ? S->Inventory->GetSlot(InventorySlot).Item.Get() : nullptr;
 	if (!Item || Item->PrayerXp <= 0.f) return false;
 	const UGameDatabase* Db = UGameDatabase::Get();
-	S->Inventory->RemoveFromSlot(InventorySlot, 1);
-	S->Skills->AddXp(Db ? Db->FindSkill(TEXT("prayer")) : nullptr, UAerondelRules::BuryXp(S, Item) * UAerondelRules::XpMultiplier(S, TEXT("prayer")));
-	Msg(LOCTEXT("Bury", "You bury the bones."));
+	if (!S->Inventory->RemoveFromSlot(InventorySlot, 1)) return false;
+	const float Xp = UAerondelRules::BuryXp(S, Item) * UAerondelRules::XpMultiplier(S, TEXT("prayer"));
+	S->Skills->AddXp(Db ? Db->FindSkill(TEXT("prayer")) : nullptr, Xp);
+	// Lite's "Blessed Burial" perk: burying bones also restores prayer points (same level x 10 scale as Lite).
+	const float Restore = UAerondelRules::Perk(S, TEXT("prayer"), TEXT("buryRestore"));
+	if (Restore > 0.f) PrayerPoints = FMath::Min<float>(UAerondelRules::MaxPrayerPoints(S), PrayerPoints + Restore);
+	if (AAerondelCharacter* Ch = Cast<AAerondelCharacter>(S->GetPawn())) Ch->PlayBodyAnim(TEXT("gather")); // short dig; no-op on rigs without it
+	Msg(FText::Format(LOCTEXT("BuryXp", "You dig a hole in the ground... You bury the {0}. (+{1} Prayer XP)"), FText::FromString(Item->DisplayName.ToString().ToLower()), FMath::RoundToInt(Xp)));
 	if (UAerondelEvents* Ev = UAerondelEvents::Get(this)) Ev->OnBonesBuried.Broadcast(Item);
 	return true;
+}
+
+int32 UPlayerStatsComponent::CountBones(FName ItemId) const
+{
+	const AAerondelPlayerState* S = PS();
+	if (!S || !S->Inventory) return 0;
+	int32 N = 0;
+	for (const FItemStack& St : S->Inventory->GetSlots())
+		if (!St.IsEmpty() && St.Item->Id == ItemId) N += St.Count;
+	return N;
+}
+
+bool UPlayerStatsComponent::BuryAll(int32 InventorySlot)
+{
+	AAerondelPlayerState* S = PS();
+	const UItemDef* Item = S && S->Inventory ? S->Inventory->GetSlot(InventorySlot).Item.Get() : nullptr;
+	if (!Item || Item->PrayerXp <= 0.f) return false;
+	BuryItemId = Item->Id;
+	if (!BuryOneOfKind()) { BuryItemId = NAME_None; return false; }
+	// One bone per game tick until the pile is gone; the timer only exists while burying (nothing runs otherwise).
+	if (CountBones(BuryItemId) > 0 && GetWorld())
+		GetWorld()->GetTimerManager().SetTimer(BuryTimer, this, &UPlayerStatsComponent::BuryTick, UAerondelRules::TickSeconds, true);
+	return true;
+}
+
+bool UPlayerStatsComponent::BuryOneOfKind()
+{
+	AAerondelPlayerState* S = PS();
+	if (!S || !S->Inventory || BuryItemId.IsNone()) return false;
+	const TArray<FItemStack>& Slots = S->Inventory->GetSlots();
+	for (int32 i = 0; i < Slots.Num(); ++i)
+		if (!Slots[i].IsEmpty() && Slots[i].Item->Id == BuryItemId) return BuryBones(i);
+	return false;
+}
+
+void UPlayerStatsComponent::BuryTick()
+{
+	const AAerondelPlayerState* S = PS();
+	const bool bStop = !S || (S->Health && S->Health->IsDead()) || CountBones(BuryItemId) <= 0 || !BuryOneOfKind() || CountBones(BuryItemId) <= 0;
+	if (bStop && GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(BuryTimer); BuryItemId = NAME_None; }
 }
 
 bool UPlayerStatsComponent::CleanHerb(int32 InventorySlot)

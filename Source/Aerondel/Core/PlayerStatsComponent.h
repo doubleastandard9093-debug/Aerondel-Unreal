@@ -102,7 +102,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Stats") bool Consume(int32 InventorySlot);
 	/** Bank deposit (if the bank is open), eat/drink, bury, clean, wield/wear, toolbelt, or light logs. */
 	UFUNCTION(BlueprintCallable, Category="Stats") bool UseInventorySlot(int32 InventorySlot);
+	/** Buries one bone from the slot: Prayer XP, Blessed Burial prayer restore, quest hook, short dig anim. */
 	UFUNCTION(BlueprintCallable, Category="Stats") bool BuryBones(int32 InventorySlot);
+	/** "Bury all": buries this slot's bone type one per tick until none are left. */
+	UFUNCTION(BlueprintCallable, Category="Stats") bool BuryAll(int32 InventorySlot);
+	UFUNCTION(BlueprintPure, Category="Stats") int32 CountBones(FName ItemId) const;
 	/** Clean a grimy herb (Herbalism level check). */
 	UFUNCTION(BlueprintCallable, Category="Stats") bool CleanHerb(int32 InventorySlot);
 	/** Moves a tool into the toolbelt (from a backpack slot). */
@@ -133,5 +137,9 @@ private:
 	AAerondelPlayerState* PS() const;
 	void Msg(const FText& T) const;
 	FTimerHandle TickTimer;
+	FTimerHandle BuryTimer;
+	FName BuryItemId;
+	bool BuryOneOfKind();
+	void BuryTick();
 	float RegenAcc = 0.f;
 };
